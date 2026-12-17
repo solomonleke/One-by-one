@@ -1,157 +1,161 @@
-import { useState, useEffect } from "react";
-import {
-    Box,
-    Text,
-    Table,
-    Thead,
-    Tbody,
-    Tr,
-    Th,
-    Td,
-    TableContainer,
-} from "@chakra-ui/react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import MainLayout from "../../DashboardLayout";
-import TableRow from "../../Components/TableRow";
-import { configuration } from "../../Utils/Helpers";
+import {
+  Box,
+  Flex,
+  Text,
+  Badge,
+  Table,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  TableContainer,
+  Button as ChakraButton,
+} from "@chakra-ui/react";
+import { FiArrowLeft } from "react-icons/fi";
 import { GetIndividualSponsorHistory } from "../../Utils/ApiCall";
 import Pagination from "../../Components/Pagination";
 import Preloader from "../../Components/Preloader";
-import ShowToast from "../../Components/ToastNotification";
-import { useParams } from "react-router-dom";
-
-
+import {
+  SPONSOR_COLORS,
+  fetchPlatformSplitConfig,
+  normalizeTransaction,
+  formatNaira,
+  formatShortDate,
+} from "../../Utils/sponsorPortalService";
 
 export default function IndividualFundHistory() {
-    const [history, setHistory] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [status, setStatus] = useState("");
-    const [CurrentPage, setCurrentPage] = useState(1);
-    const [PostPerPage, setPostPerPage] = useState(configuration.sizePerPage);
-    const [TotalPage, setTotalPage] = useState(1);
-    const [showToast, setShowToast] = useState({
-        show: false,
-        message: "",
-        status: "",
-    });
+  const { scholarshipId } = useParams();
+  const navigate = useNavigate();
 
-    const paginate = (pageNumber) => setCurrentPage(pageNumber);
-    const { scholarshipId } = useParams();
+  const [history, setHistory] = useState([]);
+  const [splitConfig, setSplitConfig] = useState({ feePercent: 5, schoolPercent: 95 });
+  const [isLoading, setIsLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPosts, setTotalPosts] = useState(1);
+  const postsPerPage = 10;
 
+  const fetchFundingHistory = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [cfg, response] = await Promise.all([
+        fetchPlatformSplitConfig(),
+        GetIndividualSponsorHistory(currentPage, postsPerPage, scholarshipId),
+      ]);
+      setSplitConfig(cfg);
+      const apiData = response?.data?.data;
+      const rawTx = apiData?.transactions || [];
+      setHistory(rawTx.map((t) => normalizeTransaction(t, cfg.feePercent)));
+      setTotalPosts((apiData?.totalPages || 1) * postsPerPage);
+    } catch (err) {
+      console.error("Error fetching scholarship funding history:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, scholarshipId]);
 
-    const fetchFundingHistory = async () => {
-        setError("");
-        try {
-            const response = await GetIndividualSponsorHistory(CurrentPage, PostPerPage, scholarshipId );
-            console.log("API funding history response:", response);
+  useEffect(() => {
+    fetchFundingHistory();
+  }, [fetchFundingHistory]);
 
-            // ✅ Go one level deeper into response.data.data
-            const apiData = response?.data?.data;
+  return (
+    <MainLayout>
+      {isLoading && <Preloader />}
+      <Box>
+        <Flex justify="space-between" align="center" mb={4} flexWrap="wrap" gap={2}>
+          <Box>
+            <Text fontSize="21px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+              Scholarship Funding History
+            </Text>
+            <Text fontSize="14px" color={SPONSOR_COLORS.textMuted}>
+              Verified payment records and School / OneByOne allocation splits for this scholarship.
+            </Text>
+          </Box>
+          <ChakraButton
+            size="sm"
+            variant="outline"
+            leftIcon={<FiArrowLeft />}
+            onClick={() => navigate("/sponsor-admin/myscholarships")}
+          >
+            Back to My Scholarships
+          </ChakraButton>
+        </Flex>
 
-            if (apiData?.transactions) {
-                setHistory(apiData.transactions);
-                setTotalPage(apiData.totalPages || 1);
-            } else {
-                setError("No transactions found.");
-            }
-        } catch (err) {
-            console.error(err);
-            setError(err.message || "Error fetching data");
-        } finally {
-            setIsLoading(false);
-        }
-    };
+        <Box bg={SPONSOR_COLORS.bgCard} border="1px solid" borderColor={SPONSOR_COLORS.border} rounded="12px" p={4}>
+          <TableContainer>
+            <Table size="sm" variant="simple">
+              <Thead bg="#F9FAFB">
+                <Tr>
+                  <Th fontSize="12px" textTransform="none">Date</Th>
+                  <Th fontSize="12px" textTransform="none">Reference</Th>
+                  <Th fontSize="12px" textTransform="none">Total Amount</Th>
+                  <Th fontSize="12px" textTransform="none">To School ({splitConfig.schoolPercent}%)</Th>
+                  <Th fontSize="12px" textTransform="none">To OneByOne ({splitConfig.feePercent}%)</Th>
+                  <Th fontSize="12px" textTransform="none">Purpose</Th>
+                  <Th fontSize="12px" textTransform="none">Status</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {history.length === 0 ? (
+                  <Tr>
+                    <Td colSpan={7} textAlign="center" py={6} color={SPONSOR_COLORS.textMuted}>
+                      No transactions made yet for this scholarship.
+                    </Td>
+                  </Tr>
+                ) : (
+                  history.map((tx) => (
+                    <Tr key={tx.id}>
+                      <Td fontSize="12px">{formatShortDate(tx.date)}</Td>
+                      <Td fontSize="12px" fontFamily="mono">{tx.reference}</Td>
+                      <Td fontSize="13px" fontWeight="700">{formatNaira(tx.totalAmount)}</Td>
+                      <Td fontSize="12px" fontWeight="600" color={SPONSOR_COLORS.primaryDark}>
+                        {formatNaira(tx.schoolShare)}
+                      </Td>
+                      <Td fontSize="12px">{formatNaira(tx.oneByOneShare)}</Td>
+                      <Td fontSize="12px">{tx.purpose}</Td>
+                      <Td>
+                        <Badge
+                          px={2.5}
+                          py={0.5}
+                          rounded="full"
+                          fontSize="11px"
+                          textTransform="none"
+                          bg={
+                            tx.status === "Successful"
+                              ? SPONSOR_COLORS.primaryLight
+                              : tx.status === "Failed"
+                              ? SPONSOR_COLORS.dangerBg
+                              : SPONSOR_COLORS.warningBg
+                          }
+                          color={
+                            tx.status === "Successful"
+                              ? SPONSOR_COLORS.primaryDark
+                              : tx.status === "Failed"
+                              ? SPONSOR_COLORS.dangerText
+                              : SPONSOR_COLORS.warningText
+                          }
+                        >
+                          {tx.status}
+                        </Badge>
+                      </Td>
+                    </Tr>
+                  ))
+                )}
+              </Tbody>
+            </Table>
+          </TableContainer>
 
-    const formatDate = (dateString) => {
-        const date = new Date(dateString);
-      
-        return date.toLocaleString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        });
-      };
-      
-
-    useEffect(() => {
-        fetchFundingHistory();
-    }, [CurrentPage, PostPerPage]);
-
-    return (
-        <MainLayout>
-            {isLoading && <Preloader />}
-            {showToast.show && (
-                <ShowToast
-                    message={showToast.message}
-                    status={showToast.status}
-                    show={showToast.show}
-                    duration={showToast.duration}
-                />
-            )}
-            <Box p={6}>
-                <Text fontSize="21px" fontWeight="bold">
-                    Funding History
-                </Text>
-                <Text mb={4} fontSize="14px">
-                    Keep track of your financial contributions with detailed records.
-                    Review past transactions, monitor disbursements, and ensure your
-                    impact is well-documented.
-                </Text>
-
-                <TableContainer border="1px solid #EDEFF2" borderRadius="7px" mt="15px">
-                    <Table variant="simple">
-                        <Thead>
-                            <Tr>
-                                <Th fontSize="13px">Date</Th>
-                                <Th fontSize="13px">Funded Students</Th>
-                                <Th fontSize="13px">Amount</Th>
-                                <Th fontSize="13px">Payment Method</Th>
-                                <Th fontSize="13px">Status</Th>
-                                <Th fontSize="13px">Transaction ID</Th>
-                            </Tr>
-                        </Thead>
-                        <Tbody>
-                            {history.length === 0 ? (
-                                <Tr>
-                                    <Td colSpan={6} textAlign="center" py={6}>
-                                        <Text fontSize="14px" color="#767F8E" fontWeight="500">
-                                            No transactions made yet.
-                                        </Text>
-                                    </Td>
-                                </Tr>
-                            ) : (
-                                history.map((transaction, index) => (
-                                    <TableRow
-                                        key={transaction.id || index}
-                                        type="sponsor-admin-history"
-                                        date={formatDate(transaction.trx_date)}
-                                        fundedStudents={
-                                            transaction.scholarship?.students?.length > 0
-                                                ? transaction.scholarship.students.map((s) => s.full_name).join(", ")
-                                                : "—"
-                                        }
-
-                                        amount={transaction.amount}
-                                        paymentMethod={transaction.payment_method || "—"}
-                                        status={transaction.status || transaction.type}
-                                        transactionId={transaction.reference || transaction.id}
-                                    />
-                                ))
-                            )}
-                        </Tbody>
-                    </Table>
-                </TableContainer>
-
-                <Pagination
-                    totalPosts={TotalPage}
-                    postsPerPage={PostPerPage}
-                    currentPage={CurrentPage}
-                    paginate={paginate}
-                />
-            </Box>
-        </MainLayout>
-    );
+          <Pagination
+            totalPosts={totalPosts}
+            postsPerPage={postsPerPage}
+            currentPage={currentPage}
+            paginate={setCurrentPage}
+          />
+        </Box>
+      </Box>
+    </MainLayout>
+  );
 }

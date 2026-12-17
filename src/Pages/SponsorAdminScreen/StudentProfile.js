@@ -184,7 +184,7 @@ export default function StudentProfile3() {
             </HStack>
           </Flex>
 
-          <Box bg="#fff" border="1px solid #EFEFEF" mt="12px" py="17px" px={["8px", "8px", "18px", "18px"]} rounded="10px">
+          <Box bg="var(--ob-bg-card, #FFFFFF)" borderColor="var(--ob-border, #EFEFEF)" mt="12px" py="17px" px={["8px", "8px", "18px", "18px"]} rounded="10px">
             <Flex justifyContent="space-between" flexWrap="wrap" gap="10px">
               <HStack   >
                 <Avatar name={studentData.full_name} size="lg" src={studentData.picture} />
@@ -355,7 +355,7 @@ export default function StudentProfile3() {
                   </Button>
                 </HStack>
 
-                <HStack bg="#fff" border="1px solid #EFEFEF" rounded={"8px"} py={"12px"} px={"16px"} justifyContent={"space-between"}>
+                <HStack bg="var(--ob-bg-card, #FFFFFF)" borderColor="var(--ob-border, #EFEFEF)" rounded={"8px"} py={"12px"} px={"16px"} justifyContent={"space-between"}>
                   <Text textTransform={"capitalize"} fontWeight={"500"} fontSize={"14px"} color={"#2F2F2F"}>intended field of study</Text>
                   <Text textTransform={"capitalize"} fontWeight={"600"} fontSize={"14px"} color={"#2F2F2F"}>{studentData.intended_field_of_study}</Text>
                 </HStack>

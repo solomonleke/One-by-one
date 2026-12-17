@@ -1,508 +1,677 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import MainLayout from "../../DashboardLayout";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import {
-  Text,
+  Box,
+  Flex,
   Grid,
   HStack,
-  Stack,
-  Link,
-  Box,
-  Avatar,
   VStack,
+  Stack,
+  Text,
+  Progress,
+  Badge,
+  Image,
+  Icon,
+  Tooltip,
+  Button as ChakraButton,
 } from "@chakra-ui/react";
-import DashboardCard from "../../Components/DashboardCard";
-import Button from "../../Components/Button";
-import Preloader from "../../Components/Preloader";
-import { ReactComponent as Scholarship } from "../../Asset/scholarship.svg";
-import { PiStudent } from "react-icons/pi";
-import { ReactComponent as Warning } from "../../Asset/warning.svg";
-import { Link as RouterLink } from "react-router-dom";
-import { TbCurrencyNaira } from "react-icons/tb";
 import {
-  GetSponsorAdminStats,
-  fetchSponsorStudents,
-  getScholarshipsBySponsor,
-  getActiveScholarships,
-} from "../../Utils/ApiCall";
+  FiArrowRight,
+  FiCalendar,
+  FiClock,
+  FiInfo,
+  FiPlusCircle,
+  FiUsers,
+  FiCreditCard,
+  FiVideo,
+} from "react-icons/fi";
+import { PiStudent, PiWallet } from "react-icons/pi";
+import { RiStackLine } from "react-icons/ri";
+import { HiOutlineAcademicCap } from "react-icons/hi";
+import Preloader from "../../Components/Preloader";
+import studentBannerImg from "../../Asset/studentImg.png";
+import {
+  SPONSOR_COLORS,
+  loadSponsorPortalBundle,
+  loadSponsorMentorships,
+  formatNaira,
+  formatDateTime,
+} from "../../Utils/sponsorPortalService";
+
+const JOURNEY_STEPS = [
+  { num: 1, label: "Create a scholarship" },
+  { num: 2, label: "Discover and add student" },
+  { num: 3, label: "Fund the scholarship" },
+  { num: 4, label: "Provide mentorship" },
+  { num: 5, label: "Track result" },
+];
 
 export default function Index() {
-  const [students, setStudents] = useState([]);
-  const [userName, setUserName] = useState("");
-  const [stats, setStats] = useState(null);
-  const [scholarships, setScholarships] = useState([]);
-  const [sponsorScholarships, setSponsorScholarships] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const router = useNavigate();
-  const [activeScholarshipCount, setActiveScholarshipCount] = useState(0);
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
-
-  const [data, setData] = useState({
+  const [firstName, setFirstName] = useState("Sponsor");
+  const [metrics, setMetrics] = useState({
     scholarshipCount: 0,
-    studentSponsoredCount: 0,
-    totalDonations: 0,
+    studentsSponsored: 0,
+    totalCommitment: 0,
+    totalFunded: 0,
+    pendingCommitment: 0,
   });
+  const [scholarships, setScholarships] = useState([]);
+  const [mentorships, setMentorships] = useState([]);
+  const [activities, setActivities] = useState([]);
 
-  // === Fetch Students ===
-  const fetchStudents = async () => {
+  const loadDashboard = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const response = await fetchSponsorStudents();
-      if (
-        response?.status === true &&
-        Array.isArray(response?.data) &&
-        response.data.length > 0
-      ) {
-        setStudents(response.data);
+      const bundle = await loadSponsorPortalBundle({
+        includeMetrics: true,
+        includeActiveScholarships: true,
+        includeAllScholarships: true,
+        includeHistory: true,
+        includeActivities: true,
+      });
+      let storedFirstName = "Sponsor";
+      try {
+        const localUser = JSON.parse(localStorage.getItem("onlineUser") || "{}");
+        storedFirstName = localUser?.firstName || localUser?.first_name || "Sponsor";
+      } catch {
+        storedFirstName = "Sponsor";
       }
-    } catch (error) {
-      console.error("Error fetching students:", error.message);
-    }
-  };
+      setFirstName(storedFirstName);
+      setMetrics(bundle.metrics);
+      setScholarships(bundle.scholarships);
+      setActivities(bundle.activities);
 
-  // === Fetch Active Scholarships ===
-  const fetchScholarships = async () => {
-    try {
-      const data = await getActiveScholarships();
-      if (data.status) {
-        setScholarships(data.data.activeScholarship);
-        setActiveScholarshipCount(data.data.activeScholarship.length);
-      } else {
-        setError(data.message || "Failed to load scholarships");
-      }
+      const mRes = await loadSponsorMentorships(bundle.scholarships);
+      const upcoming = (mRes.engagements || []).filter(
+        (m) => m.status === "Confirmed" || m.status === "Pending School Confirmation"
+      );
+      setMentorships(upcoming);
     } catch (err) {
-      setError(err.message);
+      console.error("Failed to load sponsor overview:", err);
     } finally {
-      setLoading(false);
-    }
-  };
-
-  // === Fetch Scholarships by Sponsor ===
-  const fetchScholarshipsBySponsor = async () => {
-    try {
-      const data = await getScholarshipsBySponsor();
-      if (data.status && Array.isArray(data.data)) {
-        setSponsorScholarships(data.data);
-      } else {
-        setError(data.message || "Failed to load scholarships");
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
       setIsLoading(false);
     }
-  };
-
-  // === Fetch Dashboard Stats ===
-  const fetchData = async () => {
-    try {
-      const data = await GetSponsorAdminStats();
-      if (data) {
-        setStats(data);
-        setData({
-          scholarshipCount: data.scholarshipCount,
-          studentSponsoredCount: data.studentSponsoredCount,
-          totalDonations: data.totalDonations,
-        });
-      }
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error.message);
-    } finally {
-      setLoading(false);
-      setIsLoading(false);
-    }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
-    fetchStudents();
-    fetchScholarshipsBySponsor();
-    fetchScholarships();
+    loadDashboard();
+  }, [loadDashboard]);
 
-    const storedName = JSON.parse(localStorage.getItem("onlineUser"));
-    if (storedName) setUserName(`${storedName.firstName}`);
-  }, []);
+  const getActivityIcon = (type) => {
+    switch (type) {
+      case "payment":
+        return FiCreditCard;
+      case "mentorship":
+        return FiVideo;
+      case "student":
+        return FiPlusCircle;
+      default:
+        return HiOutlineAcademicCap;
+    }
+  };
 
   return (
     <MainLayout>
       {isLoading && <Preloader />}
 
-      {/* Welcome Section */}
-      <Text
-        fontSize={{ base: "18px", md: "21px" }}
-        lineHeight="25px"
-        fontWeight="700"
-      >
-        Welcome Back, {userName || "User"}.
-      </Text>
-      <Text
-        mt={{ base: "5px", md: "9px" }}
-        color="#686C75"
-        fontWeight="400"
-        fontSize={{ base: "13px", md: "15px" }}
-        mb={5}
-        lineHeight={{ base: "20px", md: "24px" }}
-      >
-        Track your impact and manage your scholarships with ease. Monitor
-        funding trends and create opportunities to change lives.
-      </Text>
-
-      <Box
-    backgroundColor={"#FFF7EB"}
-    py={"14px"}
-    px={"20px"}
-    rounded={"6px"}
-    border={"1px solid #FFA30C80"}
-    id="close"
-  >
-    <HStack justifyContent={"space-between"}>
-      <HStack>
-        <Warning w="16px" />
-        <Text fontSize={"14px"} fontWeight={"400"} color={"#FFA30C"}>
-          In order to sponsor a student, you need to create a Scholarship. Go to{" "}
-          <Link
-            as={RouterLink}
-            to="/sponsor-admin/myscholarships" 
-            fontWeight="500"
-            textDecoration="underline"
-            _hover={{ color: "#FF8A00", textDecoration: "none" }}
-          >
-            My Scholarships
-          </Link>{" "}
-          to create scholarships
+      {/* Greeting */}
+      <Box mb={5}>
+        <Text fontSize={{ base: "20px", md: "24px" }} fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+          Welcome Back, {firstName}.
         </Text>
-      </HStack>
-    </HStack>
-  </Box>
+        <Text mt={1} fontSize={{ base: "13px", md: "15px" }} color={SPONSOR_COLORS.textMuted}>
+          Manage your scholarships, track funding commitments and stay engaged with the students you support.
+        </Text>
+      </Box>
 
-      {/* Statistic Cards */}
-      <Grid
-        justifyContent="space-between"
-        gridTemplateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" }}
-        gap={{ base: "10px", md: "12px" }}
-        mt={{ base: "10px", md: "20px" }}
+      {/* Five-step Sponsor Journey Banner */}
+      <Box
+        bg={SPONSOR_COLORS.bgCard}
+        border="1px solid"
+        borderColor={SPONSOR_COLORS.border}
+        rounded="14px"
+        overflow="hidden"
+        mb={5}
       >
-        <Box borderWidth="1px" rounded="10px" px={{ base: "14px", md: "20px" }} py="16px" bg="#fff">
-          <Stack spacing="6px">
-            <HStack>
-              <Scholarship width={18} height={18} />
-              <Text color="#4C515C" fontSize={{ base: "12px", md: "13px" }}>
-                Scholarships Created
+        <Flex direction={{ base: "column", lg: "row" }} align="stretch">
+          <Box
+            flex="1"
+            p={{ base: 4, md: 6 }}
+            bg={SPONSOR_COLORS.bannerGradient}
+          >
+            <Grid
+              templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" }}
+              gap={3}
+              mb={5}
+            >
+              {JOURNEY_STEPS.map((step) => (
+                <HStack key={step.num} spacing={2.5} align="center">
+                  <Flex
+                    w="24px"
+                    h="24px"
+                    rounded="full"
+                    border="1.5px solid"
+                    borderColor={SPONSOR_COLORS.primary}
+                    color={SPONSOR_COLORS.primary}
+                    fontSize="12px"
+                    fontWeight="600"
+                    align="center"
+                    justify="center"
+                    flexShrink={0}
+                    bg={SPONSOR_COLORS.bgCard}
+                  >
+                    {step.num}
+                  </Flex>
+                  <Text fontSize="13px" fontWeight="500" color={SPONSOR_COLORS.textHeading}>
+                    {step.label}
+                  </Text>
+                </HStack>
+              ))}
+            </Grid>
+
+            <ChakraButton
+              bg={SPONSOR_COLORS.primary}
+              color="#FFFFFF"
+              _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+              rightIcon={<FiArrowRight />}
+              size="md"
+              px={6}
+              rounded="8px"
+              fontSize="14px"
+              fontWeight="600"
+              onClick={() => navigate("/sponsor-admin/myscholarships?create=true")}
+              w={{ base: "100%", sm: "auto" }}
+            >
+              Create Scholarship
+            </ChakraButton>
+          </Box>
+
+          <Box
+            display={{ base: "none", lg: "block" }}
+            w={{ lg: "280px", xl: "330px" }}
+            position="relative"
+            bg={SPONSOR_COLORS.bannerPhotoGradient}
+            flexShrink={0}
+          >
+            <Image
+              src={studentBannerImg}
+              alt="OneByOne Students"
+              w="100%"
+              h="100%"
+              maxH="185px"
+              objectFit="cover"
+              objectPosition="center top"
+            />
+          </Box>
+        </Flex>
+      </Box>
+
+      {/* 4 KPI Metric Cards */}
+      <Grid
+        templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", xl: "repeat(4, 1fr)" }}
+        gap={4}
+        mb={5}
+      >
+        <Box bg={SPONSOR_COLORS.bgCard} border="1px solid" borderColor={SPONSOR_COLORS.border} rounded="12px" p={4}>
+          <HStack spacing={3}>
+            <Flex
+              w="40px"
+              h="40px"
+              rounded="10px"
+              bg={SPONSOR_COLORS.primaryLight}
+              color={SPONSOR_COLORS.primary}
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={RiStackLine} boxSize={5} />
+            </Flex>
+            <Box>
+              <Text fontSize="13px" color={SPONSOR_COLORS.textSecondary}>
+                My Scholarships
               </Text>
-            </HStack>
-            <Text color="#2F2F2F" fontSize={{ base: "18px", md: "20px" }} fontWeight="600">
-              {data.scholarshipCount}
-            </Text>
-          </Stack>
+              <Text fontSize="22px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                {metrics.scholarshipCount}
+              </Text>
+            </Box>
+          </HStack>
         </Box>
 
-        <Box borderWidth="1px" rounded="10px" px={{ base: "14px", md: "20px" }} py="16px" bg="#fff">
-          <Stack spacing="6px">
-            <HStack>
-              <PiStudent color="#39996B" fontSize="20px" />
-              <Text color="#4C515C" fontSize={{ base: "12px", md: "13px" }}>
-                Total Student Sponsored
+        <Box bg={SPONSOR_COLORS.bgCard} border="1px solid" borderColor={SPONSOR_COLORS.border} rounded="12px" p={4}>
+          <HStack spacing={3}>
+            <Flex
+              w="40px"
+              h="40px"
+              rounded="10px"
+              bg={SPONSOR_COLORS.primaryLight}
+              color={SPONSOR_COLORS.primary}
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={PiStudent} boxSize={5} />
+            </Flex>
+            <Box>
+              <Text fontSize="13px" color={SPONSOR_COLORS.textSecondary}>
+                Students Sponsored
               </Text>
-            </HStack>
-            <Text color="#2F2F2F" fontSize={{ base: "18px", md: "20px" }} fontWeight="600">
-              {data.studentSponsoredCount}
-            </Text>
-          </Stack>
+              <Text fontSize="22px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                {metrics.studentsSponsored}
+              </Text>
+            </Box>
+          </HStack>
         </Box>
 
-        <Box borderWidth="1px" rounded="10px" px={{ base: "14px", md: "20px" }} py="16px" bg="#fff">
-          <Stack spacing="6px">
-            <HStack>
-              <TbCurrencyNaira color="#39996B" fontSize="20px" />
-              <Text color="#4C515C" fontSize={{ base: "12px", md: "13px" }}>
-                Total Donations
+        <Box bg={SPONSOR_COLORS.bgCard} border="1px solid" borderColor={SPONSOR_COLORS.border} rounded="12px" p={4}>
+          <HStack spacing={3}>
+            <Flex
+              w="40px"
+              h="40px"
+              rounded="10px"
+              bg={SPONSOR_COLORS.primaryLight}
+              color={SPONSOR_COLORS.primary}
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={PiWallet} boxSize={5} />
+            </Flex>
+            <Box>
+              <HStack spacing={1.5}>
+                <Text fontSize="13px" color={SPONSOR_COLORS.textSecondary}>
+                  Total Commitment
+                </Text>
+                <Tooltip
+                  label="Total scholarship amount funded across your active scholarships."
+                  hasArrow
+                  placement="top"
+                >
+                  <Box as="span" color={SPONSOR_COLORS.textMuted} cursor="pointer">
+                    <FiInfo size={13} />
+                  </Box>
+                </Tooltip>
+              </HStack>
+              <Text fontSize="22px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                {formatNaira(metrics.totalFunded)}
               </Text>
-            </HStack>
-            <Text color="#2F2F2F" fontSize={{ base: "18px", md: "20px" }} fontWeight="600">
-              {data.totalDonations}
-            </Text>
-          </Stack>
+            </Box>
+          </HStack>
+        </Box>
+
+        <Box bg={SPONSOR_COLORS.bgCard} border="1px solid" borderColor={SPONSOR_COLORS.border} rounded="12px" p={4}>
+          <HStack spacing={3}>
+            <Flex
+              w="40px"
+              h="40px"
+              rounded="10px"
+              bg="#F3F4F6"
+              color={SPONSOR_COLORS.textSecondary}
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={FiClock} boxSize={5} />
+            </Flex>
+            <Box>
+              <Text fontSize="13px" color={SPONSOR_COLORS.textSecondary}>
+                Pending Commitment
+              </Text>
+              <Text fontSize="22px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                {formatNaira(metrics.pendingCommitment)}
+              </Text>
+            </Box>
+          </HStack>
         </Box>
       </Grid>
 
-      {/* Students & Scholarships Section */}
-      <Grid
-        mt={{ base: "16px", md: "20px" }}
-        w="100%"
-        gridTemplateColumns={{ base: "1fr", md: "65% 35%" }}
-        gap={{ base: "12px", md: "16px" }}
-      >
-        {/* Sponsored Students */}
+      {/* Main Content Split: My Scholarships + Upcoming Mentorship */}
+      <Grid templateColumns={{ base: "1fr", lg: "1.35fr 1fr" }} gap={4} mb={5}>
+        {/* My Scholarships Card */}
         <Box
-          display="flex"
-          flexDir="column"
-          gap="10px"
-          borderWidth="1px"
-          rounded="10px"
-          bg="#fff"
-          px={{ base: "12px", md: "17px" }}
-          py={{ base: "12px", md: "16px" }}
+          bg={SPONSOR_COLORS.bgCard}
+          border="1px solid"
+          borderColor={SPONSOR_COLORS.border}
+          rounded="12px"
+          p={{ base: 4, md: 5 }}
         >
-          <HStack justifyContent="space-between" flexWrap="wrap">
-            <Text
-              color="#3F4956"
-              fontSize={{ base: "14px", md: "15px" }}
-              fontWeight="600"
-            >
-              Students You’re Sponsoring{" "}
-              <Box as="span" color="#3F495680" fontWeight="500">
-                ({data.studentSponsoredCount})
-              </Box>
+          <HStack justify="space-between" mb={4}>
+            <Text fontSize="16px" fontWeight="700" color={SPONSOR_COLORS.textHeading}>
+              My Scholarships ({scholarships.length})
             </Text>
             <Text
-              cursor="pointer"
-              color="#39996B"
-              fontSize={{ base: "13px", md: "14px" }}
+              fontSize="13px"
               fontWeight="600"
+              color={SPONSOR_COLORS.primary}
+              cursor="pointer"
+              _hover={{ textDecoration: "underline" }}
+              onClick={() => navigate("/sponsor-admin/myscholarships")}
             >
               See All
             </Text>
           </HStack>
 
-          <hr className="remove" />
+          {scholarships.length === 0 ? (
+            <VStack py={8} spacing={2} border="1px dashed" borderColor={SPONSOR_COLORS.border} rounded="10px">
+              <Text fontWeight="600" fontSize="14px" color={SPONSOR_COLORS.textHeading}>
+                No scholarships created yet
+              </Text>
+              <Text fontSize="13px" color={SPONSOR_COLORS.textMuted} textAlign="center" px={4}>
+                Create your first scholarship to begin discovering and sponsoring students.
+              </Text>
+              <ChakraButton
+                mt={2}
+                size="sm"
+                bg={SPONSOR_COLORS.primary}
+                color="#FFFFFF"
+                _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+                onClick={() => navigate("/sponsor-admin/myscholarships?create=true")}
+              >
+                Create Scholarship
+              </ChakraButton>
+            </VStack>
+          ) : (
+            <VStack spacing={3} align="stretch">
+              {scholarships.slice(0, 3).map((sch) => {
+                const isPendingFunding = sch.pendingAmount > 0 || sch.amountFunded === 0;
+                return (
+                  <Box
+                    key={sch.id}
+                    border="1px solid"
+                    borderColor={SPONSOR_COLORS.border}
+                    rounded="10px"
+                    p={4}
+                  >
+                    <Flex justify="space-between" align="flex-start" gap={2} mb={3} flexWrap="wrap">
+                      <HStack spacing={3}>
+                        <Box w="4px" h="36px" bg={SPONSOR_COLORS.primary} rounded="full" />
+                        <Box>
+                          <Text fontSize="15px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                            {sch.name}
+                          </Text>
+                          <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                            {sch.typeLabel}
+                          </Text>
+                        </Box>
+                      </HStack>
 
-          <HStack
-            flexWrap="wrap"
-            justifyContent={{ base: "center", md: "flex-start" }}
-          >
-            {scholarships && scholarships.length > 0 ? (
-              (() => {
-                const uniqueStudents = new Map();
-                scholarships.forEach((scholarship) => {
-                  if (Array.isArray(scholarship.students)) {
-                    scholarship.students
-                      .filter((student) => !student.is_deleted)
-                      .forEach((student) =>
-                        uniqueStudents.set(student.id, student)
-                      );
-                  }
-                });
+                      <Badge
+                        px={3}
+                        py={1}
+                        rounded="full"
+                        fontSize="11px"
+                        fontWeight="600"
+                        textTransform="none"
+                        bg={isPendingFunding ? SPONSOR_COLORS.warningBg : SPONSOR_COLORS.primaryLight}
+                        color={isPendingFunding ? SPONSOR_COLORS.warningText : SPONSOR_COLORS.primaryDark}
+                      >
+                        {isPendingFunding && sch.amountFunded === 0
+                          ? "Funding Pending"
+                          : isPendingFunding
+                          ? "Partially Funded"
+                          : "Funded"}
+                      </Badge>
+                    </Flex>
 
-                const studentsArray = Array.from(uniqueStudents.values());
-                return studentsArray.length > 0 ? (
-                  studentsArray.map((student) => (
-                    <Box
-                      key={student.id}
-                      display="flex"
-                      flexDir="column"
-                      alignItems="center"
-                      w={{ base: "100%", sm: "45%", md: "207px" }}
-                      h={{ base: "140px", md: "170px" }}
-                      gap="6px"
-                      rounded="12px"
-                      borderWidth="1px"
-                      py={{ base: "16px", md: "23px" }}
-                      px="12px"
-                      mb="10px"
+                    <Flex
+                      justify="space-between"
+                      align={{ base: "flex-start", sm: "center" }}
+                      direction={{ base: "column", sm: "row" }}
+                      gap={3}
                     >
-                      <Avatar size="sm" name={student.full_name} />
-                      <Text
-                        color="#101828"
-                        fontWeight="500"
-                        fontSize={{ base: "12px", md: "14px" }}
+                      <HStack spacing={5} flexWrap="wrap">
+                        <HStack spacing={2}>
+                          <Icon as={FiUsers} color={SPONSOR_COLORS.primary} />
+                          <Box>
+                            <Text fontSize="14px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                              {sch.totalStudents}
+                            </Text>
+                            <Text fontSize="11px" color={SPONSOR_COLORS.textMuted}>
+                              Students
+                            </Text>
+                          </Box>
+                        </HStack>
+
+                        <HStack spacing={2}>
+                          <Icon as={RiStackLine} color={SPONSOR_COLORS.primary} />
+                          <Box>
+                            <Text fontSize="14px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                              {formatNaira(sch.totalCommitment)}
+                            </Text>
+                            <Text fontSize="11px" color={SPONSOR_COLORS.textMuted}>
+                              Total Commitment
+                            </Text>
+                          </Box>
+                        </HStack>
+                      </HStack>
+
+                      <Box flex="1" maxW={{ base: "100%", sm: "210px" }} w="100%">
+                        <Progress
+                          value={sch.progressPercent}
+                          size="sm"
+                          rounded="full"
+                          bg="#E5E7EB"
+                          sx={{ "& > div": { background: SPONSOR_COLORS.primary } }}
+                          mb={1.5}
+                        />
+                        <Text fontSize="11px" fontWeight="600" color={SPONSOR_COLORS.textHeading}>
+                          {formatNaira(sch.amountFunded)} of {formatNaira(sch.totalCommitment)} paid
+                        </Text>
+                      </Box>
+
+                      <ChakraButton
+                        size="sm"
+                        bg={SPONSOR_COLORS.primary}
+                        color="#FFFFFF"
+                        _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+                        rounded="6px"
+                        fontSize="12px"
+                        px={4}
+                        w={{ base: "100%", sm: "auto" }}
+                        onClick={() => navigate(`/sponsor-admin/myscholarships?manage=${sch.id}`)}
                       >
-                        {student.full_name}
+                        View Details
+                      </ChakraButton>
+                    </Flex>
+                  </Box>
+                );
+              })}
+            </VStack>
+          )}
+        </Box>
+
+        {/* Upcoming Mentorship Card */}
+        <Box
+          bg={SPONSOR_COLORS.bgCard}
+          border="1px solid"
+          borderColor={SPONSOR_COLORS.border}
+          rounded="12px"
+          p={{ base: 4, md: 5 }}
+          display="flex"
+          flexDirection="column"
+        >
+          <HStack justify="space-between" mb={4}>
+            <Text fontSize="16px" fontWeight="700" color={SPONSOR_COLORS.textHeading}>
+              Upcoming Mentorship ({mentorships.length})
+            </Text>
+            <Text
+              fontSize="13px"
+              fontWeight="600"
+              color={SPONSOR_COLORS.primary}
+              cursor="pointer"
+              _hover={{ textDecoration: "underline" }}
+              onClick={() => navigate("/sponsor-admin/mentorship")}
+            >
+              See All
+            </Text>
+          </HStack>
+
+          {mentorships.length === 0 ? (
+            <VStack flex="1" justify="center" py={8} spacing={2} textAlign="center">
+              <Flex
+                w="44px"
+                h="44px"
+                rounded="10px"
+                bg={SPONSOR_COLORS.primaryLight}
+                color={SPONSOR_COLORS.primary}
+                align="center"
+                justify="center"
+              >
+                <Icon as={FiCalendar} boxSize={5} />
+              </Flex>
+              <Text fontSize="15px" fontWeight="700" color={SPONSOR_COLORS.textPrimary} mt={1}>
+                No upcoming sessions
+              </Text>
+              <Text fontSize="12px" color={SPONSOR_COLORS.textMuted} maxW="240px">
+                Mentorship calls for your sponsored students will appear here.
+              </Text>
+            </VStack>
+          ) : (
+            <VStack spacing={3} align="stretch">
+              {mentorships.slice(0, 3).map((session) => (
+                <Box
+                  key={session.id}
+                  p={3}
+                  rounded="10px"
+                  border="1px solid"
+                  borderColor={SPONSOR_COLORS.border}
+                >
+                  <HStack justify="space-between" align="flex-start" mb={1}>
+                    <Text fontSize="13px" fontWeight="600" color={SPONSOR_COLORS.textPrimary}>
+                      {session.schoolName}
+                    </Text>
+                    <Badge
+                      rounded="full"
+                      px={2.5}
+                      py={0.5}
+                      fontSize="10px"
+                      textTransform="none"
+                      bg={
+                        session.status === "Confirmed"
+                          ? SPONSOR_COLORS.primaryLight
+                          : SPONSOR_COLORS.infoBg
+                      }
+                      color={
+                        session.status === "Confirmed"
+                          ? SPONSOR_COLORS.primaryDark
+                          : SPONSOR_COLORS.infoText
+                      }
+                    >
+                      {session.status}
+                    </Badge>
+                  </HStack>
+                  <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                    {session.nextEngagement || "Date pending"} {session.timeWindow ? `• ${session.timeWindow}` : ""}
+                  </Text>
+                  {session.meetLink && (
+                    <Text
+                      as="a"
+                      href={session.meetLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      fontSize="12px"
+                      fontWeight="600"
+                      color={SPONSOR_COLORS.primary}
+                      display="inline-block"
+                      mt={1}
+                    >
+                      Join Google Meet →
+                    </Text>
+                  )}
+                </Box>
+              ))}
+            </VStack>
+          )}
+        </Box>
+      </Grid>
+
+      {/* Recent Activity Section */}
+      <Box
+        bg={SPONSOR_COLORS.bgCard}
+        border="1px solid"
+        borderColor={SPONSOR_COLORS.border}
+        rounded="12px"
+        p={{ base: 4, md: 5 }}
+      >
+        <HStack justify="space-between" mb={4}>
+          <Text fontSize="16px" fontWeight="700" color={SPONSOR_COLORS.textHeading}>
+            Recent Activity
+          </Text>
+          <Text
+            fontSize="13px"
+            fontWeight="600"
+            color={SPONSOR_COLORS.primary}
+            cursor="pointer"
+            _hover={{ textDecoration: "underline" }}
+            onClick={() => navigate("/sponsor-admin/notifications")}
+          >
+            See All
+          </Text>
+        </HStack>
+
+        {activities.length === 0 ? (
+          <Text fontSize="13px" color={SPONSOR_COLORS.textMuted} py={4} textAlign="center">
+            No recent activity recorded yet.
+          </Text>
+        ) : (
+          <Stack spacing={0}>
+            {activities.slice(0, 5).map((act, idx) => {
+              const ActIcon = getActivityIcon(act.type);
+              return (
+                <Flex
+                  key={act.id}
+                  py={3}
+                  justify="space-between"
+                  align={{ base: "flex-start", sm: "center" }}
+                  direction={{ base: "column", sm: "row" }}
+                  gap={2}
+                  borderTop={idx === 0 ? "none" : "1px solid"}
+                  borderColor={SPONSOR_COLORS.border}
+                >
+                  <HStack spacing={3}>
+                    <Flex
+                      w="34px"
+                      h="34px"
+                      rounded="full"
+                      bg={SPONSOR_COLORS.primaryLight}
+                      color={SPONSOR_COLORS.primary}
+                      align="center"
+                      justify="center"
+                      flexShrink={0}
+                    >
+                      <Icon as={ActIcon} boxSize={4} />
+                    </Flex>
+                    <Box>
+                      <Text fontSize="13px" fontWeight="600" color={SPONSOR_COLORS.textPrimary}>
+                        {act.title}
                       </Text>
-                      <Text
-                        color="#667085"
-                        fontWeight="400"
-                        fontSize={{ base: "10px", md: "11px" }}
-                      >
-                        {student.email}
-                      </Text>
-                      <Text
-                        color="#667085"
-                        fontWeight="500"
-                        fontSize={{ base: "10px", md: "11px" }}
-                      >
-                        {student.intended_field_of_study || "No field specified"}
+                      <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                        {formatDateTime(act.timestamp)}
                       </Text>
                     </Box>
-                  ))
-                ) : (
-                  <Text>No students available</Text>
-                );
-              })()
-            ) : (
-              <Text>No scholarships available</Text>
-            )}
-          </HStack>
-        </Box>
-
-        {/* Active Scholarships */}
-        <Box
-          display="flex"
-          flexDir="column"
-          gap="10px"
-          borderWidth="1px"
-          rounded="10px"
-          bg="#fff"
-          px={{ base: "12px", md: "17px" }}
-          py={{ base: "12px", md: "16px" }}
-        >
-          <HStack justifyContent="space-between" flexWrap="wrap">
-            <Text color="#3F4956" fontSize={{ base: "14px", md: "15px" }} fontWeight="600">
-              Active Scholarships{" "}
-              <Box as="span" color="#3F495680" fontWeight="500">
-                ({activeScholarshipCount})
-              </Box>
-            </Text>
-            <Text
-              cursor="pointer"
-              color="#39996B"
-              fontSize={{ base: "13px", md: "14px" }}
-              fontWeight="600"
-              onClick={() => router("/sponsor-admin/myscholarships")}
-            >
-              See All
-            </Text>
-          </HStack>
-
-          <hr className="remove" />
-
-          <VStack w="100%" spacing={{ base: "8px", md: "10px" }}>
-            {Array.isArray(scholarships) && scholarships.length > 0 ? (
-              scholarships.slice(0, 2).map((scholarship, index) => (
-                <Stack
-                  key={scholarship.id || index}
-                  borderWidth="1px"
-                  borderColor="#E0E0E0"
-                  rounded="11px"
-                  py={{ base: "10px", md: "12px" }}
-                  pl={{ base: "8px", md: "10px" }}
-                  pr={{ base: "10px", md: "16px" }}
-                  w="100%"
-                  spacing={{ base: "8px", md: "10px" }}
-                >
-                  <HStack justifyContent="space-between" gap="10px">
-                    <HStack>
-                      <Box bg="#39996B" w="3px" h="33px" rounded="3px"></Box>
-                      <Stack>
-                        <Text color="#1F2937" fontSize={{ base: "12px", md: "13px" }} fontWeight="600">
-                          {scholarship?.name ?? "Unnamed Scholarship"}
-                        </Text>
-                        <Text color="#767F8E" fontSize={{ base: "10px", md: "11px" }}>
-                          Date Created:{" "}
-                          {scholarship?.created_at
-                            ? new Date(scholarship.created_at).toLocaleString()
-                            : "N/A"}
-                        </Text>
-                      </Stack>
-                    </HStack>
-                    <HStack>
-                      <Text color="#3F4956" fontSize={{ base: "12px", md: "14px" }} fontWeight="600">
-                        ₦
-                        {scholarship?.amount
-                          ? parseInt(scholarship.amount).toLocaleString()
-                          : "N/A"}
-                      </Text>
-                    </HStack>
                   </HStack>
 
-                  <hr className="remove" />
-
-                  <HStack flexWrap="wrap" mt="6px" gap="6px">
-                    {scholarship.students.length > 0 ? (
-                      scholarship.students.map((student, idx) => (
-                        <HStack
-                          key={idx}
-                          bg="#E8F2ED"
-                          p="6px"
-                          rounded="31px"
-                          flexShrink={0}
-                        >
-                          <Avatar size="xs" name={student.full_name} />
-                          <Text
-                            color="#101828"
-                            fontSize={{ base: "11px", md: "13px" }}
-                            fontWeight="500"
-                          >
-                            {student.full_name}
-                          </Text>
-                        </HStack>
-                      ))
-                    ) : (
-                      <Text
-                        color="#767F8E"
-                        fontSize={{ base: "11px", md: "12px" }}
-                        fontWeight="400"
-                      >
-                        No students assigned
-                      </Text>
-                    )}
-                  </HStack>
-                </Stack>
-              ))
-            ) : (
-              <Text
-                fontSize={{ base: "12px", md: "14px" }}
-                fontWeight="500"
-                color="#767F8E"
-              >
-                No scholarships available.
-              </Text>
-            )}
-          </VStack>
-        </Box>
-      </Grid>
-        {/* <Box
-          mt={{ base: "16px", md: "24px" }}
-          borderWidth="1px"
-          rounded="10px"
-          bg="#fff"
-          px={{ base: "12px", md: "17px" }}
-          py={{ base: "12px", md: "16px" }}
-        >
-          <Text
-            color="#3F4956"
-            fontSize={{ base: "14px", md: "15px" }}
-            fontWeight="600"
-            mb={{ base: "10px", md: "15px" }}
-          >
-            Funding Trends Over Time
-          </Text>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart
-              data={[
-                { name: "Jan", amount: 150 },
-                { name: "Feb", amount: 220 },
-                { name: "Mar", amount: 100 },
-                { name: "Apr", amount: 180 },
-                { name: "May", amount: 90 },
-                { name: "Jun", amount: 200 },
-                { name: "Jul", amount: 270 },
-                { name: "Aug", amount: 130 },
-                { name: "Sep", amount: 160 },
-                { name: "Oct", amount: 190 },
-                { name: "Nov", amount: 110 },
-                { name: "Dec", amount: 210 },
-              ]}
-              margin={{ top: 5, right: 10, left: -10, bottom: 5 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="amount" fill="#799E91" radius={[6, 6, 0, 0]} barSize={25} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Box> */}
+                  <Badge
+                    px={3}
+                    py={1}
+                    rounded="full"
+                    fontSize="11px"
+                    fontWeight="500"
+                    textTransform="none"
+                    bg="#F3F4F6"
+                    color={SPONSOR_COLORS.textSecondary}
+                    alignSelf={{ base: "flex-start", sm: "center" }}
+                  >
+                    {act.tag}
+                  </Badge>
+                </Flex>
+              );
+            })}
+          </Stack>
+        )}
+      </Box>
     </MainLayout>
   );
 }

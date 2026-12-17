@@ -1,9 +1,11 @@
-import {HiOutlineUsers} from "react-icons/hi"
+import {HiOutlineUsers, HiOutlineUserGroup} from "react-icons/hi"
 import { isActive, isSchoolAdmin,isScholarshipAdmin, isSponsorAdmin, isFundAdmin, isSuperAdmin } from "../Authentication/Index"
 import { GoGear, GoReport } from "react-icons/go"
 import { ReactComponent as Scholarship } from "../Asset/scholarship.svg";
 import { RxDashboard } from "react-icons/rx"
 import { IoBriefcaseOutline, IoSchoolOutline } from "react-icons/io5"
+import { IoMdNotificationsOutline } from "react-icons/io"
+import { FiSearch } from "react-icons/fi"
 import { FaSchool } from "react-icons/fa"
 import { PiStudent, PiUser } from "react-icons/pi"
 import { BiHistory, BiUser } from "react-icons/bi"
@@ -164,18 +166,36 @@ const checkLeaderboardActive= ()=>{
         active: isActive(location, "/sponsor-admin/myscholarships"),
         display: isSponsorAdmin()
     },
-    // {
-    //     name: "discover students",
-    //     icon: <PiStudent />,
-    //     link: "/sponsor-admin/discoverstudents",
-    //     active: isActive(location, "/sponsor-admin/discoverstudents"),
-    //     display: isSponsorAdmin()
-    // },
+    {
+        name: "discover students",
+        icon: <FiSearch />,
+        link: "/sponsor-admin/discoverstudents",
+        active:
+            isActive(location, "/sponsor-admin/discoverstudents") ||
+            location.pathname.startsWith("/sponsor-admin/students/"),
+        display: isSponsorAdmin()
+    },
     {
         name: "funding history",
         icon: <BiHistory />,
         link: "/sponsor-admin/fundinghistory",
-        active: isActive(location, "/sponsor-admin/fundinghistory"),
+        active:
+            isActive(location, "/sponsor-admin/fundinghistory") ||
+            location.pathname.startsWith("/sponsor-admin/funding-history"),
+        display: isSponsorAdmin()
+    },
+    {
+        name: "mentorship & engagement",
+        icon: <HiOutlineUserGroup />,
+        link: "/sponsor-admin/mentorship",
+        active: isActive(location, "/sponsor-admin/mentorship"),
+        display: isSponsorAdmin()
+    },
+    {
+        name: "updates & notifications",
+        icon: <IoMdNotificationsOutline />,
+        link: "/sponsor-admin/notifications",
+        active: isActive(location, "/sponsor-admin/notifications"),
         display: isSponsorAdmin()
     },
     {

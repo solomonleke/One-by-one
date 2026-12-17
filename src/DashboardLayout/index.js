@@ -1,6 +1,7 @@
 import { Box, Flex } from "@chakra-ui/react";
 import NavBar from "./NavBar";
 import SideBar from "./SideBar";
+import { useThemeMode } from "../Utils/ThemeModeContext";
 
 export default function MainLayout({
   children,
@@ -13,11 +14,18 @@ export default function MainLayout({
   userName,
   userImage,
 }) {
+  const { isDark } = useThemeMode();
+  const effectiveBg = isDark ? "#0B1117" : bgColor;
+  const effectiveColor = isDark ? "#F1F5F9" : color;
+  const effectiveBorder = isDark ? "1px solid #263244" : borderRight;
+  const effectiveSurface = isDark ? "#111827" : "white";
+
   return (
     <Box
-      bgColor={bgColor}
+      data-ob-shell={isDark ? "dark" : "light"}
+      bgColor={effectiveBg}
       minH="100vh"
-      color={color}
+      color={effectiveColor}
       overflowX="hidden"
     >
       <Flex
@@ -34,8 +42,8 @@ export default function MainLayout({
           w="20%"
           pos="fixed"
           height="100vh"
-          borderRight={borderRight}
-          bg="white"
+          borderRight={effectiveBorder}
+          bg={effectiveSurface}
           boxShadow="md"
         >
           <SideBar active={active} showNav={showNav} />
@@ -46,7 +54,7 @@ export default function MainLayout({
           width={["100%", "100%", "100%", "100%", "80%"]}
           ml={["0", "0", "0", "0", "20%"]}
           minH="100vh"
-          bg={bgColor}
+          bg={effectiveBg}
           transition="all 0.3s ease-in-out"
         >
           {/* NavBar */}
@@ -54,7 +62,7 @@ export default function MainLayout({
             position="sticky"
             top="0"
             zIndex="999"
-            bg="white"
+            bg={effectiveSurface}
             boxShadow="sm"
           >
             <NavBar showSearch={showSearch} userName={userName} userImage={userImage} />

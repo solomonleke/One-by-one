@@ -106,3 +106,160 @@ code {
   width: 100%;
   height: 1px;
 }
+
+*:focus,
+*:focus-visible,
+[data-focus] {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.chakra-checkbox__control[data-focus],
+.chakra-radio__control[data-focus],
+.chakra-switch__track[data-focus] {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================================
+   OneByOne Befitting Dark Theme (active only when html[data-theme="dark"])
+   Light theme remains completely untouched.
+   ============================================================================ */
+html[data-theme="dark"] {
+  --ob-bg-canvas: #0b1117;
+  --ob-bg-page: #0b1117;
+  --ob-bg-surface: #111827;
+  --ob-bg-card: #111827;
+  --ob-bg-elevated: #16202e;
+  --ob-bg-hover: #1e293b;
+  --ob-border: #263244;
+  --ob-border-light: #263244;
+  --ob-text-primary: #f8fafc;
+  --ob-text-heading: #f1f5f9;
+  --ob-text-secondary: #cbd5e1;
+  --ob-text-muted: #94a3b8;
+  --ob-text-subtle: #94a3b8;
+  --ob-primary-light: rgba(57, 153, 107, 0.16);
+  --ob-primary-tint: rgba(57, 153, 107, 0.18);
+  --ob-primary-border: rgba(52, 211, 153, 0.35);
+  --ob-banner-gradient: linear-gradient(to right, #111827 0%, #122922 100%);
+  --ob-banner-photo-gradient: linear-gradient(to right, #122922, #15382c);
+  --ob-warning-bg: rgba(245, 158, 11, 0.16);
+  --ob-warning-text: #fbbf24;
+  --ob-info-bg: rgba(56, 189, 248, 0.16);
+  --ob-info-text: #7dd3fc;
+  --ob-danger-bg: rgba(239, 68, 68, 0.16);
+  --ob-danger-text: #fca5a5;
+}
+
+html[data-theme="dark"] body {
+  background-color: var(--ob-bg-canvas);
+  color: var(--ob-text-primary);
+}
+
+html[data-theme="dark"] .chakra-modal__content,
+html[data-theme="dark"] .chakra-drawer__content {
+  background-color: var(--ob-bg-surface) !important;
+  color: var(--ob-text-primary) !important;
+  border: 1px solid var(--ob-border);
+}
+
+html[data-theme="dark"] .chakra-modal__header,
+html[data-theme="dark"] .chakra-modal__footer {
+  border-color: var(--ob-border) !important;
+}
+
+html[data-theme="dark"] .chakra-menu__menu-list {
+  background-color: var(--ob-bg-surface) !important;
+  border-color: var(--ob-border) !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-theme="dark"] .chakra-menu__menuitem {
+  background-color: transparent !important;
+  color: var(--ob-text-primary) !important;
+}
+
+html[data-theme="dark"] .chakra-menu__menuitem:hover,
+html[data-theme="dark"] .chakra-menu__menuitem:focus {
+  background-color: var(--ob-bg-hover) !important;
+}
+
+html[data-theme="dark"] .chakra-table th {
+  background-color: var(--ob-bg-elevated) !important;
+  color: var(--ob-text-secondary) !important;
+  border-color: var(--ob-border) !important;
+}
+
+html[data-theme="dark"] .chakra-table td {
+  color: var(--ob-text-primary) !important;
+  border-color: var(--ob-border) !important;
+}
+
+html[data-theme="dark"] .chakra-table tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.55) !important;
+}
+
+html[data-theme="dark"] .chakra-input,
+html[data-theme="dark"] .chakra-select,
+html[data-theme="dark"] .chakra-textarea {
+  background-color: var(--ob-bg-elevated) !important;
+  border-color: var(--ob-border) !important;
+  color: var(--ob-text-primary) !important;
+}
+
+html[data-theme="dark"] .chakra-input::placeholder,
+html[data-theme="dark"] .chakra-textarea::placeholder {
+  color: var(--ob-text-muted) !important;
+}
+
+html[data-theme="dark"] .chakra-select option {
+  background-color: var(--ob-bg-surface);
+  color: var(--ob-text-primary);
+}
+
+html[data-theme="dark"] .chakra-tabs__tablist {
+  border-color: var(--ob-border) !important;
+}
+
+html[data-theme="dark"] .chakra-tabs__tab {
+  color: var(--ob-text-secondary);
+}
+
+html[data-theme="dark"] .chakra-tabs__tab[aria-selected="true"] {
+  color: #34d399 !important;
+  border-color: #34d399 !important;
+}
+
+html[data-theme="dark"] .chakra-checkbox__control:not([data-checked]) {
+  background-color: var(--ob-bg-elevated);
+  border-color: #475569;
+}
+
+html[data-theme="dark"] .chakra-switch__track:not([data-checked]) {
+  background-color: #334155 !important;
+}
+
+/* Smoothly adapt hardcoded light surfaces inside the dashboard shell */
+html[data-theme="dark"] [data-ob-shell] [style*="background-color: rgb(255, 255, 255)"],
+html[data-theme="dark"] [data-ob-shell] [style*="background: rgb(255, 255, 255)"] {
+  background-color: var(--ob-bg-surface) !important;
+}
+
+html[data-theme="dark"] [data-ob-shell] .chakra-card,
+html[data-theme="dark"] [data-ob-shell] [class*="css-"] {
+  border-color: var(--ob-border);
+}
+
+html[data-theme="dark"] .remove,
+html[data-theme="dark"] .remover {
+  background-color: var(--ob-border);
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 5px #111827;
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #39996b;
+}

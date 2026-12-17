@@ -1,6 +1,6 @@
-import React from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import MainLayout from '../../DashboardLayout'
+import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import MainLayout from "../../DashboardLayout";
 import {
   Box,
   Text,
@@ -9,102 +9,221 @@ import {
   Icon,
   Divider,
   Heading,
-} from '@chakra-ui/react'
-import Button from '../../Components/Button'
-import { IoCheckmarkCircle } from 'react-icons/io5'
+  Badge,
+  Spinner,
+  Button as ChakraButton,
+} from "@chakra-ui/react";
+import { IoCheckmarkCircle, IoAlertCircle } from "react-icons/io5";
+import { VerifySponsorPaymentApi } from "../../Utils/ApiCall";
+import {
+  SPONSOR_COLORS,
+  fetchPlatformSplitConfig,
+  calculateFundSplit,
+  formatNaira,
+  formatDateTime,
+  recordSponsorActivity,
+} from "../../Utils/sponsorPortalService";
 
 export default function PaymentConfirmation() {
-  const location = useLocation()
-  const navigate = useNavigate()
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  // Parse query parameters from URL
-  const queryParams = new URLSearchParams(location.search)
-  const reference = queryParams.get('reference') || queryParams.get('trxref') || 'N/A'
-  
-  // Format current date
-  const formattedDate = new Date().toLocaleString()
+  const queryParams = new URLSearchParams(location.search);
+  const reference = queryParams.get("reference") || queryParams.get("trxref") || "N/A";
+
+  const [verifying, setVerifying] = useState(true);
+  const [verificationData, setVerificationData] = useState(null);
+  const [verificationNote, setVerificationNote] = useState("");
+  const [splitConfig, setSplitConfig] = useState({ feePercent: 5, schoolPercent: 95 });
+
+  useEffect(() => {
+    let active = true;
+    const verify = async () => {
+      try {
+        const cfg = await fetchPlatformSplitConfig();
+        if (active) setSplitConfig(cfg);
+
+        if (reference && reference !== "N/A") {
+          const res = await VerifySponsorPaymentApi(reference);
+          const data = res?.data || res;
+          if (active) {
+            setVerificationData(data);
+            recordSponsorActivity({
+              title: `Payment verified (${reference})`,
+              tag: "Payment Confirmed",
+              type: "payment",
+            });
+          }
+        }
+      } catch {
+        if (active) {
+          setVerificationNote(
+            "Payment reference received. Email confirmation and settlement details sync once Paystack webhook completes."
+          );
+        }
+      } finally {
+        if (active) setVerifying(false);
+      }
+    };
+
+    verify();
+    return () => {
+      active = false;
+    };
+  }, [reference]);
+
+  const paidAmount = Number(verificationData?.amount ?? verificationData?.total_amount ?? 0) || 0;
+  const split = calculateFundSplit(paidAmount, splitConfig.feePercent);
+  const schoolAmount = Number(verificationData?.school_amount ?? split.schoolShare) || 0;
+  const oneByOneAmount = Number(verificationData?.platform_fee_amount ?? split.oneByOneShare) || 0;
+  const statusLabel = verificationData?.status || "Successful";
 
   return (
     <MainLayout>
       <Box
-        maxW="md"
+        maxW="lg"
         mx="auto"
-        mt={{ base: 6, md: 10 }}
-        bg="#fff"
+        mt={{ base: 4, md: 8 }}
+        bg="var(--ob-bg-card, #FFFFFF)"
         border="1px solid"
-        borderColor="gray.100"
-        borderRadius="2xl"
-        boxShadow="xl"
-        p={{ base: 6, md: 8 }}
+        borderColor={SPONSOR_COLORS.border}
+        borderRadius="16px"
+        boxShadow="sm"
+        p={{ base: 5, md: 8 }}
         textAlign="center"
       >
-        <VStack spacing={6}>
-          {/* Success Icon */}
-          <Icon as={IoCheckmarkCircle} w={20} h={20} color="greenn.greenn500" />
-
-          {/* Heading */}
-          <VStack spacing={2}>
-            <Heading size="lg" fontWeight="bold" color="greenn.greenn500">
-              Payment Successful!
-            </Heading>
-            <Text color="gray.500" fontSize="sm">
-              Your scholarship funding has been processed successfully.
+        {verifying ? (
+          <VStack spacing={4} py={8}>
+            <Spinner size="lg" color={SPONSOR_COLORS.primary} />
+            <Text fontSize="14px" color={SPONSOR_COLORS.textMuted}>
+              Verifying payment and allocation breakdown...
             </Text>
           </VStack>
+        ) : (
+          <VStack spacing={5}>
+            <Icon
+              as={statusLabel.toLowerCase().includes("fail") ? IoAlertCircle : IoCheckmarkCircle}
+              w={16}
+              h={16}
+              color={
+                statusLabel.toLowerCase().includes("fail")
+                  ? SPONSOR_COLORS.dangerText
+                  : SPONSOR_COLORS.primary
+              }
+            />
 
-          <Divider />
+            <VStack spacing={1.5}>
+              <Heading size="md" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                Payment Successful
+              </Heading>
+              <Text color={SPONSOR_COLORS.textMuted} fontSize="13px">
+                Your scholarship payment has been processed. A confirmation email and receipt are triggered for your account.
+              </Text>
+            </VStack>
 
-          {/* Details Table */}
-          <VStack w="full" spacing={3} align="stretch" fontSize="sm">
-            <HStack justify="space-between" align="start" w="full">
-              <Text color="gray.500" flexShrink={0}>Transaction Reference</Text>
-              <Text
-                fontWeight="semibold"
-                color="gray.850"
-                fontFamily="mono"
-                fontSize="sm"
-                wordBreak="break-all"
-                textAlign="right"
-                flex="1"
-                pl={4}
+            {verificationNote && (
+              <Box
+                w="full"
+                bg={SPONSOR_COLORS.primaryLight}
+                border="1px solid"
+                borderColor={SPONSOR_COLORS.primaryBorder}
+                rounded="10px"
+                p={3}
+                fontSize="12px"
+                color={SPONSOR_COLORS.primaryDark}
               >
-                {reference}
-              </Text>
-            </HStack>
-            <HStack justify="space-between">
-              <Text color="gray.500">Status</Text>
-              <Text fontWeight="semibold" color="green.600">
-                Successful
-              </Text>
-            </HStack>
-            <HStack justify="space-between">
-              <Text color="gray.500">Payment Method</Text>
-              <Text fontWeight="semibold" color="gray.850">
-                Paystack Gateway
-              </Text>
-            </HStack>
-            <HStack justify="space-between">
-              <Text color="gray.500">Date & Time</Text>
-              <Text fontWeight="semibold" color="gray.850">
-                {formattedDate}
-              </Text>
+                {verificationNote}
+              </Box>
+            )}
+
+            <Divider />
+
+            <VStack w="full" spacing={3} align="stretch" fontSize="13px">
+              <HStack justify="space-between" align="start">
+                <Text color={SPONSOR_COLORS.textMuted}>Transaction Reference</Text>
+                <Text fontWeight="700" fontFamily="mono" color={SPONSOR_COLORS.textPrimary} wordBreak="break-all" textAlign="right">
+                  {reference}
+                </Text>
+              </HStack>
+
+              <HStack justify="space-between">
+                <Text color={SPONSOR_COLORS.textMuted}>Status</Text>
+                <Badge
+                  px={2.5}
+                  py={0.5}
+                  rounded="full"
+                  textTransform="none"
+                  bg={SPONSOR_COLORS.primaryLight}
+                  color={SPONSOR_COLORS.primaryDark}
+                >
+                  ● {statusLabel}
+                </Badge>
+              </HStack>
+
+              {paidAmount > 0 && (
+                <>
+                  <HStack justify="space-between">
+                    <Text color={SPONSOR_COLORS.textMuted}>Total Amount Paid</Text>
+                    <Text fontWeight="700">{formatNaira(paidAmount)}</Text>
+                  </HStack>
+                  <HStack justify="space-between">
+                    <Text color={SPONSOR_COLORS.textMuted}>
+                      To School ({splitConfig.schoolPercent}%)
+                    </Text>
+                    <Text fontWeight="700" color={SPONSOR_COLORS.primaryDark}>
+                      {formatNaira(schoolAmount)}
+                    </Text>
+                  </HStack>
+                  <HStack justify="space-between">
+                    <Text color={SPONSOR_COLORS.textMuted}>
+                      To OneByOne ({splitConfig.feePercent}%)
+                    </Text>
+                    <Text fontWeight="600">{formatNaira(oneByOneAmount)}</Text>
+                  </HStack>
+                </>
+              )}
+
+              <HStack justify="space-between">
+                <Text color={SPONSOR_COLORS.textMuted}>Payment Gateway</Text>
+                <Text fontWeight="600" color={SPONSOR_COLORS.textPrimary}>
+                  Paystack
+                </Text>
+              </HStack>
+
+              <HStack justify="space-between">
+                <Text color={SPONSOR_COLORS.textMuted}>Date & Time</Text>
+                <Text fontWeight="600" color={SPONSOR_COLORS.textPrimary}>
+                  {formatDateTime(verificationData?.paid_at || new Date())}
+                </Text>
+              </HStack>
+            </VStack>
+
+            <Divider />
+
+            <HStack w="full" spacing={3} direction={{ base: "column", sm: "row" }} flexWrap="wrap">
+              <ChakraButton
+                flex="1"
+                size="md"
+                variant="outline"
+                borderColor={SPONSOR_COLORS.border}
+                onClick={() => navigate("/sponsor-admin/fundinghistory")}
+              >
+                View Funding History
+              </ChakraButton>
+              <ChakraButton
+                flex="1"
+                size="md"
+                bg={SPONSOR_COLORS.primary}
+                color="#FFFFFF"
+                _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+                onClick={() => navigate("/sponsor-admin/myscholarships")}
+              >
+                Go to My Scholarships
+              </ChakraButton>
             </HStack>
           </VStack>
-
-          <Divider />
-
-          {/* Back Button */}
-          <Button
-            onClick={() => navigate('/sponsor-admin/myscholarships')}
-            background="greenn.greenn500"
-            border="1px solid #39996B"
-            hColor="white"
-            px="20px"
-          >
-            Go to My Scholarships
-          </Button>
-        </VStack>
+        )}
       </Box>
     </MainLayout>
-  )
+  );
 }

@@ -57,6 +57,177 @@ const theme = extendTheme({
     black: '#292F33',
   },
 
+  shadows: {
+    outline: 'none',
+  },
+
+  styles: {
+    global: {
+      '*:focus, *:focus-visible, [data-focus]': {
+        outline: 'none !important',
+        boxShadow: 'none !important',
+      },
+      '.chakra-checkbox__control[data-focus], .chakra-radio__control[data-focus], .chakra-switch__track[data-focus]': {
+        outline: 'none !important',
+        boxShadow: 'none !important',
+      },
+    },
+  },
+
+  components: {
+    Checkbox: {
+      baseStyle: {
+        control: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+          _checked: {
+            bg: '#39996B',
+            borderColor: '#39996B',
+            color: '#FFFFFF',
+            _hover: {
+              bg: '#34996B',
+              borderColor: '#34996B',
+            },
+          },
+        },
+      },
+    },
+    Radio: {
+      baseStyle: {
+        control: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+          _checked: {
+            bg: '#39996B',
+            borderColor: '#39996B',
+            color: '#FFFFFF',
+          },
+        },
+      },
+    },
+    Switch: {
+      baseStyle: {
+        track: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+          _checked: {
+            bg: '#39996B',
+          },
+        },
+      },
+    },
+    Button: {
+      baseStyle: {
+        fontFamily: "'Inter', sans-serif",
+        fontWeight: '600',
+        letterSpacing: '-0.01em',
+        borderRadius: '10px',
+        transitionProperty: 'background-color, border-color, color, box-shadow, transform',
+        transitionDuration: '160ms',
+        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        _focus: {
+          boxShadow: 'none',
+          outline: 'none',
+        },
+        _focusVisible: {
+          boxShadow: 'none',
+          outline: 'none',
+        },
+        _active: {
+          transform: 'translateY(0) scale(0.985)',
+        },
+        _disabled: {
+          opacity: 0.55,
+          cursor: 'not-allowed',
+          boxShadow: 'none',
+          transform: 'none',
+        },
+      },
+      variants: {
+        solid: (props) => ({
+          boxShadow: '0 1px 2px rgba(16, 24, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+          ...(props.colorScheme === 'green' || props.colorScheme === 'greenn'
+            ? {
+                bg: '#39996B',
+                color: '#FFFFFF',
+                _hover: {
+                  bg: '#027A48',
+                  boxShadow: '0 6px 14px rgba(57, 153, 107, 0.22)',
+                  transform: 'translateY(-1px)',
+                },
+                _active: {
+                  bg: '#14532D',
+                  boxShadow: '0 1px 2px rgba(16, 24, 40, 0.08)',
+                  transform: 'translateY(0) scale(0.985)',
+                },
+              }
+            : {
+                _hover: {
+                  boxShadow: '0 4px 12px rgba(16, 24, 40, 0.10)',
+                  transform: 'translateY(-1px)',
+                },
+              }),
+        }),
+        outline: {
+          borderWidth: '1px',
+          _hover: {
+            transform: 'translateY(-1px)',
+            boxShadow: '0 2px 6px rgba(16, 24, 40, 0.05)',
+          },
+        },
+        ghost: {
+          _hover: {
+            transform: 'translateY(-0.5px)',
+          },
+        },
+      },
+    },
+    Input: {
+      baseStyle: {
+        field: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        },
+      },
+    },
+    Select: {
+      baseStyle: {
+        field: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        },
+      },
+    },
+    Textarea: {
+      baseStyle: {
+        _focus: {
+          boxShadow: 'none',
+          outline: 'none',
+        },
+      },
+    },
+    Tabs: {
+      baseStyle: {
+        tab: {
+          _focus: {
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        },
+      },
+    },
+  },
+
   
   initialColorMode: 'light',
   useSystemColorMode: false,

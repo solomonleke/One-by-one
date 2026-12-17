@@ -1,860 +1,769 @@
-import React, { useState, useEffect } from 'react'
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-import MainLayout from '../../DashboardLayout'
-import { Text, Flex, HStack, Stack, VStack, Box, Center, Progress, Spacer, Icon, Avatar, Image, Tab, Tabs, TabList, TabPanel, TabPanels, TabIndicator, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, Input, FormControl, FormLabel, useToast, Select, Divider, ModalCloseButton } from '@chakra-ui/react'
-import { Tooltip as Tooltips } from '@chakra-ui/react';
-import DashboardCard from "../../Components/DashboardCard"
-import Button from "../../Components/Button"
-import Preloader from "../../Components/Preloader"
-import { HiOutlineUsers } from 'react-icons/hi'
-import { IoMdCheckmarkCircleOutline } from "react-icons/io";
-import { MdOutlineCancel } from 'react-icons/md'
-import { IoInformationCircleOutline } from "react-icons/io5";
-import { GoArrowDown } from "react-icons/go";
-import { Bar, BarChart, CartesianGrid, Label, Legend, Line, ResponsiveContainer, Pie, PieChart, Tooltip, XAxis, YAxis, LineChart } from 'recharts'
-import TableRow from "../../Components/TableRow"
-import { CgSearch } from "react-icons/cg";
-import { IoFilter } from "react-icons/io5";
-import { FaUserGraduate } from "react-icons/fa6";
-import { TbCurrencyNaira } from "react-icons/tb";
-import { FaSchoolFlag } from "react-icons/fa6";
-import { FaGoogleScholar } from "react-icons/fa6";
-import { FaCheck, FaPlus, FaArrowRight } from "react-icons/fa6";
-import { IoIosArrowRoundForward } from "react-icons/io";
-import { IoCloseOutline } from "react-icons/io5";
-import { LiaAngleDoubleRightSolid } from "react-icons/lia";
-import { RxInfoCircled } from "react-icons/rx";
-
-import scholarshipImage from "../../Asset/image1.png"
-import scholarshipImage2 from "../../Asset/Image2.png"
-import scholarshipImage3 from "../../Asset/Image3.png"
-import scholarshipImage4 from "../../Asset/Image4.png"
-import scholarshipImage5 from "../../Asset/Image5.png"
-import scholarshipImage6 from "../../Asset/Image6.png"
-import scholarshipImage7 from "../../Asset/Image7.png"
-import scholarshipImage8 from "../../Asset/goldIcon.svg"
-import { IoPrintOutline } from "react-icons/io5";
-import ShowToast from '../../Components/ToastNotification';
-import { createScholarshipApi } from "../../Utils/ApiCall";
-import { getActiveScholarships } from "../../Utils/ApiCall";
-import { getScholarshipsBySponsor } from "../../Utils/ApiCall";
-import { GetSponsorAdminStats, fundScholarshipApi } from "../../Utils/ApiCall";
-
-
-
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import MainLayout from "../../DashboardLayout";
 import {
-  Table,
-  Thead,
-  Tbody,
-  Tfoot,
-  Tr,
-  Th,
-  Td,
-  TableCaption,
-  TableContainer,
-} from '@chakra-ui/react'
-import { BsThreeDots } from 'react-icons/bs';
-
+  Box,
+  Flex,
+  Grid,
+  HStack,
+  VStack,
+  Text,
+  Progress,
+  Badge,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  Select,
+  Tabs,
+  TabList,
+  TabPanels,
+  Tab,
+  TabPanel,
+  TabIndicator,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  ModalCloseButton,
+  FormControl,
+  FormLabel,
+  Textarea,
+  Button as ChakraButton,
+  Icon,
+  IconButton,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
+} from "@chakra-ui/react";
+import {
+  FiPlus,
+  FiSearch,
+  FiMapPin,
+  FiTarget,
+  FiUserPlus,
+  FiCreditCard,
+  FiMoreVertical,
+} from "react-icons/fi";
+import { HiOutlineAcademicCap } from "react-icons/hi";
+import Preloader from "../../Components/Preloader";
+import ShowToast from "../../Components/ToastNotification";
+import ManageScholarshipModal from "./ManageScholarshipModal";
+import { createScholarshipApi } from "../../Utils/ApiCall";
+import {
+  SPONSOR_COLORS,
+  loadSponsorPortalBundle,
+  saveScholarshipOverride,
+  recordSponsorActivity,
+  formatNaira,
+} from "../../Utils/sponsorPortalService";
 
 export default function MyScholarships() {
-  const router = useNavigate();
-  const [tabIndex, setTabIndex] = useState(0)
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [formData, setFormData] = useState({
-    name: '',
-    purpose: '',
-    motivation: '',
-    // amount: '0',
-  });
-  const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-  const [scholarships, setScholarships] = useState([]);
-  const [sponsorScholarships, setSponsorScholarships] = useState([]);
-  const [paidScholarships, setPaidScholarships] = useState([]);
-  const [activeScholarships, setActiveScholarships] = useState([]);
-  const [awaitingFundingScholarships, setAwaitingFundingScholarships] = useState([]);
-  const [awaitingScholarships, setAwaitingScholarships] = useState([]);
-
-  const [showToast, setShowToast] = useState({ show: false, message: '', status: '' });
-  const [error, setError] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [activeScholarshipCount, setActiveScholarshipCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedScholarship, setSelectedScholarship] = useState(null);
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [tabIndex, setTabIndex] = useState(0);
 
+  const [scholarships, setScholarships] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [splitConfig, setSplitConfig] = useState({ feePercent: 5, schoolPercent: 95 });
 
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [locationFilter, setLocationFilter] = useState("All");
+  const [aspirationFilter, setAspirationFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
 
-  const [data, setData] = useState({
-    scholarshipCount: 0,
+  // Create modal
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    purpose: "",
+    location: "",
+    aspiration: "",
+    motivation: "",
   });
 
-  const openModal = () => setIsOpen(true);
-  const closeModal = () => setIsOpen(false);
-  const toast = useToast();
+  // Manage modal
+  const [selectedScholarshipId, setSelectedScholarshipId] = useState(null);
+  const [manageSection, setManageSection] = useState("details");
+  const [isManageOpen, setIsManageOpen] = useState(false);
 
-  const handleOpenDetails = (scholarship) => {
-    setSelectedScholarship(scholarship);
-    setIsDetailsOpen(true);
-  };
+  const [showToast, setShowToast] = useState({ show: false, message: "", status: "" });
 
-  const handleCloseDetails = () => {
-    setIsDetailsOpen(false);
-    setSelectedScholarship(null);
-  };
+  const triggerToast = useCallback((message, status = "success") => {
+    setShowToast({ show: true, message, status });
+    setTimeout(() => setShowToast({ show: false, message: "", status: "" }), 3500);
+  }, []);
 
-
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData({
-      ...formData,
-      [name]: name === 'amount' ? String(Number(value)) : value // Convert to number first, then to string
-    });
-  };
-
-
-
-
-  const handleSubmit = async () => {
-    // ✅ FRONTEND VALIDATION (missing fields)
-    if (
-      !formData.name?.trim() ||
-      !formData.purpose?.trim() ||
-      !formData.motivation?.trim()
-      // !formData.amount ||
-      // Number(formData.amount) <= 0
-    ) {
-      setShowToast({
-        message: "Please fill in all required fields.",
-        status: "warning",
-        show: true,
-      });
-
-      setTimeout(() => {
-        setShowToast((prev) => ({ ...prev, show: false }));
-      }, 3000);
-
-      return; // ⛔ STOP submission
-    }
-
+  const loadData = useCallback(async () => {
     setIsLoading(true);
-
     try {
-      const payload = {
-        ...formData,
-        amount: "0", // ✅ backend-safe default
-      };
-
-      const response = await createScholarshipApi(payload);
-
-      console.log("✅ Scholarship created:", response);
-
-      setShowToast({
-        message: "Scholarship successfully created!",
-        status: "success",
-        show: true,
+      const bundle = await loadSponsorPortalBundle({
+        includeActiveScholarships: true,
+        includeAllScholarships: true,
+        includeHistory: true,
       });
-      setTabIndex(1); // Switch to Active Scholarships tab
-
-      setFormData({
-        name: "",
-        purpose: "",
-        motivation: "",
-        // amount: "0",
-      });
-
-      closeModal();
-      handleCloseDetails?.(); // safe call
-
-      fetchActiveScholarships?.();
-
-      setTimeout(() => {
-        setShowToast((prev) => ({ ...prev, show: false }));
-      }, 3000);
-
-    } catch (error) {
-      console.error("❌ Error creating scholarship:", error);
-
-      setShowToast({
-        message: "Failed to create scholarship.",
-        status: "error",
-        show: true,
-      });
-
-      setTimeout(() => {
-        setShowToast((prev) => ({ ...prev, show: false }));
-      }, 3000);
-
+      setScholarships(bundle.scholarships);
+      setTransactions(bundle.transactions);
+      setActivities(bundle.activities);
+      setSplitConfig(bundle.splitConfig);
+    } catch (err) {
+      console.error("Failed to load scholarships:", err);
+      triggerToast(err?.message || "Failed to load scholarships.", "error");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [triggerToast]);
 
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-
-  const fetchActiveScholarships = async () => {
-    try {
-      const res = await getActiveScholarships();
-      console.log("Fetched Active Scholarships:", res);
-
-      if (res?.status && Array.isArray(res?.data?.activeScholarship)) {
-        setActiveScholarships(res.data.activeScholarship);
-      } else {
-        setActiveScholarships([]);
-      }
-    } catch (error) {
-      console.error("Error fetching active scholarships:", error);
-      setActiveScholarships([]);
+  // Handle deep links ?create=true or ?manage=<id>
+  useEffect(() => {
+    if (searchParams.get("create") === "true") {
+      setIsCreateOpen(true);
+      searchParams.delete("create");
+      setSearchParams(searchParams, { replace: true });
     }
-  };
-
-  const fetchAwaitingFundingScholarships = async () => {
-    try {
-      const res = await getScholarshipsBySponsor();
-
-      if (res?.status && Array.isArray(res?.data)) {
-        const awaiting = res.data.filter(
-          (sch) => sch.status === "inactive"
-        );
-
-        setAwaitingFundingScholarships(awaiting);
-      } else {
-        setAwaitingFundingScholarships([]);
+    const manageId = searchParams.get("manage");
+    if (manageId && scholarships.length > 0) {
+      const found = scholarships.find((s) => String(s.id) === String(manageId));
+      if (found) {
+        setSelectedScholarshipId(found.id);
+        setManageSection(searchParams.get("section") || "details");
+        setIsManageOpen(true);
+        searchParams.delete("manage");
+        searchParams.delete("section");
+        setSearchParams(searchParams, { replace: true });
       }
-    } catch (error) {
-      console.error("Error fetching awaiting funding scholarships:", error);
-      setAwaitingFundingScholarships([]);
     }
-  };
+  }, [searchParams, setSearchParams, scholarships]);
 
+  const selectedScholarship = useMemo(
+    () => scholarships.find((s) => String(s.id) === String(selectedScholarshipId)) || null,
+    [scholarships, selectedScholarshipId]
+  );
 
-  const fetchPaidScholarships = async () => {
-    try {
-      const res = await getActiveScholarships(); // This might return global ones
+  const locationOptions = useMemo(() => {
+    const vals = [...new Set(scholarships.map((s) => s.location).filter(Boolean))];
+    return ["All", ...vals];
+  }, [scholarships]);
 
-      console.log("Fetched Active Scholarships:", res);
-      if (res.status && Array.isArray(res.data.activeScholarship)) {
-        // You can filter by payment flag
-        const paid = res.data.activeScholarship.filter(sch => sch.isFunded);
-        setPaidScholarships(paid);
+  const aspirationOptions = useMemo(() => {
+    const vals = [...new Set(scholarships.map((s) => s.aspiration).filter(Boolean))];
+    return ["All", ...vals];
+  }, [scholarships]);
+
+  const filteredScholarships = useMemo(() => {
+    return scholarships.filter((sch) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchesName = sch.name?.toLowerCase().includes(q);
+        const matchesType = sch.typeLabel?.toLowerCase().includes(q);
+        const matchesSchool = sch.primarySchool?.toLowerCase().includes(q);
+        if (!matchesName && !matchesType && !matchesSchool) return false;
       }
-    } catch (error) {
-      console.error("Error fetching paid scholarships:", error);
-    }
+      if (locationFilter !== "All" && sch.location !== locationFilter) return false;
+      if (aspirationFilter !== "All" && sch.aspiration !== aspirationFilter) return false;
+      if (statusFilter === "Active" && !(sch.amountFunded > 0 || sch.status === "active")) {
+        return false;
+      }
+      if (statusFilter === "Awaiting Funding" && !sch.isAwaitingFunding) return false;
+      if (statusFilter === "Fully Funded" && sch.progressPercent < 100) return false;
+      return true;
+    });
+  }, [scholarships, searchQuery, locationFilter, aspirationFilter, statusFilter]);
+
+  const activeScholarships = useMemo(
+    () =>
+      filteredScholarships.filter(
+        (sch) => String(sch.status).toLowerCase() !== "inactive" || sch.amountFunded > 0
+      ),
+    [filteredScholarships]
+  );
+
+  const awaitingFundingScholarships = useMemo(
+    () => filteredScholarships.filter((sch) => sch.isAwaitingFunding),
+    [filteredScholarships]
+  );
+
+  const handleOpenManage = (scholarship, section = "details") => {
+    setSelectedScholarshipId(scholarship.id);
+    setManageSection(section);
+    setIsManageOpen(true);
   };
 
-
-  // Component
-  // Component
-  const [loadingId, setLoadingId] = React.useState(null);
-
-  const initiatePaystackPayment = async (scholarship) => {
-    if (!scholarship || !scholarship.id) {
-      setShowToast({
-        show: true,
-        message: "Invalid scholarship selected.",
-        status: "warning",
-      });
+  const handleCreateSubmit = async () => {
+    if (!formData.name.trim() || !formData.purpose.trim() || !formData.motivation.trim()) {
+      triggerToast("Please fill in Scholarship Name, Type, and Description/Motivation.", "warning");
       return;
     }
 
+    setIsSubmitting(true);
     try {
-      setLoadingId(scholarship.id);
-      const response = await fundScholarshipApi(scholarship.id);
-      console.log("Backend payment initiation response:", response);
+      const payload = {
+        name: formData.name.trim(),
+        purpose: formData.purpose,
+        motivation: formData.motivation.trim(),
+        amount: "0",
+      };
 
-      if (response && response.status === true && response.data && response.data.authorization_url) {
-        setShowToast({
-          show: true,
-          message: "Redirecting to Paystack payment gateway...",
-          status: "success",
+      const res = await createScholarshipApi(payload);
+      const createdId = res?.data?.id || res?.data?.scholarship?.id;
+
+      if (createdId) {
+        saveScholarshipOverride(createdId, {
+          location: formData.location || "Lagos, Nigeria",
+          aspiration: formData.aspiration || "Engineering & Technology",
+          description: formData.motivation.trim(),
         });
-
-        // Redirect the user to the authorization url from the response
-        window.location.href = response.data.authorization_url;
-      } else {
-        throw new Error(response.message || "Failed to initiate payment.");
       }
-    } catch (err) {
-      console.error("🚨 Paystack initiation error:", err);
-      setShowToast({
-        show: true,
-        message: err.response?.data?.message || err.message || "Failed to initiate Paystack payment.",
-        status: "error",
+
+      recordSponsorActivity({
+        title: `"${formData.name.trim()}" created`,
+        tag: "Scholarship Created",
+        type: "scholarship",
+        scholarshipId: createdId || null,
       });
-      setTimeout(() => setShowToast({ show: false }), 3000);
-    } finally {
-      setLoadingId(null);
-    }
-  };
 
-
-
-
-
-
-
-
-  const fetchScholarshipsBySponsor = async () => {
-    try {
-      const data = await getScholarshipsBySponsor();
-
-      if (data.status && Array.isArray(data.data)) {
-        setSponsorScholarships((prev) => {
-          const updated = [...prev];
-
-          data.data.forEach((newSch) => {
-            const existingIndex = updated.findIndex((old) => old.id === newSch.id);
-
-            if (existingIndex !== -1) {
-              // Merge and keep all students (avoid overwriting)
-              updated[existingIndex] = {
-                ...updated[existingIndex],
-                ...newSch,
-                students: [
-                  ...(updated[existingIndex].students || []),
-                  ...(newSch.students || []),
-                ].filter(
-                  (v, i, self) =>
-                    i === self.findIndex((s) => s.request_id === v.request_id)
-                ), // prevent duplicates
-              };
-            } else {
-              updated.push(newSch);
-            }
-          });
-
-          return updated;
-        });
-      } else {
-        console.error("Unexpected response format:", data);
-        setError(data.message || "Failed to load scholarships");
-      }
+      triggerToast("Scholarship successfully created!", "success");
+      setIsCreateOpen(false);
+      setFormData({
+        name: "",
+        purpose: "",
+        location: "",
+        aspiration: "",
+        motivation: "",
+      });
+      await loadData();
     } catch (err) {
-      setError(err.message);
+      triggerToast(err?.message || "Failed to create scholarship.", "error");
     } finally {
-      setLoading(false);
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
-  const fetchData = async () => {
-    try {
-      console.log("Fetching Dashboard Stats...");
-
-      const data = await GetSponsorAdminStats();
-      console.log("Fetched Dashboard Stats:", data);
-
-      if (data) {
-        setStats(data);
-        setData({
-          scholarshipCount: data.scholarshipCount,
-        });
-      } else {
-        console.error("Dashboard data is null or undefined.");
-      }
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error.message);
-    } finally {
-      setLoading(false);
-      setIsLoading(false);
-    }
+  const clearFilters = () => {
+    setSearchQuery("");
+    setLocationFilter("All");
+    setAspirationFilter("All");
+    setStatusFilter("All");
   };
 
+  const renderScholarshipCards = (list) => {
+    if (list.length === 0) {
+      return (
+        <VStack
+          py={12}
+          spacing={2}
+          border="1px dashed"
+          borderColor={SPONSOR_COLORS.border}
+          rounded="12px"
+          textAlign="center"
+        >
+          <Text fontSize="15px" fontWeight="600" color={SPONSOR_COLORS.textHeading}>
+            No scholarships match your current view
+          </Text>
+          <Text fontSize="13px" color={SPONSOR_COLORS.textMuted} maxW="360px">
+            Create a new scholarship or clear your filters to view all scholarships.
+          </Text>
+        </VStack>
+      );
+    }
 
-
-  useEffect(() => {
-    fetchActiveScholarships();              // Active tab
-    fetchAwaitingFundingScholarships();     // Awaiting Funding tab
-    fetchData();                            // Dashboard stats
-  }, [isOpen]);
-
-
-  const ScholarshipList = ({ scholarships, type }) => (
-    <Stack spacing="20px">
-      {Array.isArray(scholarships) && scholarships.length > 0 ? (
-        scholarships.map((scholarship, index) => (
-          <Stack
-            key={scholarship.id || index}
-            borderWidth="1px"
-            rounded="11px"
-            py="12px"
-            pl="8px"
-            pr="16px"
-            spacing="10px"
-          >
-            {/* Header section */}
-            <HStack alignItems="flex-start" spacing="12px">
-              <Box bg="#39996B" w="3px" h="33px" rounded="3px" />
-              <Stack flex="1">
-                <Text color="#1F2937" fontSize="14px" fontWeight="600">
-                  {scholarship.name ?? "Unnamed Scholarship"}
-                </Text>
-                {type === "active" && (
-                  <HStack
-                    spacing="6px"
-                    px="10px"
-                    py="4px"
-                    rounded="full"
-                    bg={
-                      scholarship.transaction_status === "APPROVED"
-                        ? "#ECFDF3"
-                        : "#FFF7E6"
-                    }
-                    w="fit-content"
+    return (
+      <VStack spacing={4} align="stretch">
+        {list.map((sch) => {
+          const isActiveBadge = sch.amountFunded > 0 || String(sch.status).toLowerCase() === "active";
+          return (
+            <Box
+              key={sch.id}
+              bg={SPONSOR_COLORS.bgCard}
+              border="1px solid"
+              borderColor={SPONSOR_COLORS.border}
+              rounded="12px"
+              p={{ base: 4, md: 5 }}
+              _hover={{ borderColor: SPONSOR_COLORS.primaryBorder }}
+              transition="all 0.2s"
+            >
+              <Grid
+                templateColumns={{ base: "1fr", lg: "1.6fr 0.7fr 0.9fr 1fr auto" }}
+                gap={4}
+                alignItems="center"
+              >
+                {/* Scholarship Title & Metadata */}
+                <HStack align="flex-start" spacing={3.5}>
+                  <Flex
+                    w="46px"
+                    h="46px"
+                    rounded="10px"
+                    bg={SPONSOR_COLORS.primaryLight}
+                    color={SPONSOR_COLORS.primary}
+                    align="center"
+                    justify="center"
+                    flexShrink={0}
                   >
-                    <Box
-                      w="8px"
-                      h="8px"
-                      rounded="full"
-                      bg={
-                        scholarship.transaction_status === "APPROVED"
-                          ? "#027A48"
-                          : "#FFA30C"
-                      }
-                    />
-
-                    <Text
-                      fontWeight="500"
-                      fontSize="12px"
-                      color={
-                        scholarship.transaction_status === "APPROVED"
-                          ? "#027A48"
-                          : "#FFA30C"
-                      }
-                    >
-                      {scholarship.transaction_status === "APPROVED"
-                        ? "Active"
-                        : "Awaiting admin approval"}
+                    <Icon as={HiOutlineAcademicCap} boxSize={6} />
+                  </Flex>
+                  <Box>
+                    <Text fontSize="16px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                      {sch.name}
                     </Text>
+                    <Text fontSize="13px" color={SPONSOR_COLORS.textMuted}>
+                      {sch.typeLabel}
+                    </Text>
+
+                    <VStack align="flex-start" spacing={1} mt={2} fontSize="12px" color={SPONSOR_COLORS.textSecondary}>
+                      <HStack spacing={1.5}>
+                        <Icon as={FiMapPin} color={SPONSOR_COLORS.textMuted} boxSize={3.5} />
+                        <Text>{sch.location || "Nigeria"}</Text>
+                      </HStack>
+                      <HStack spacing={1.5}>
+                        <Icon as={FiTarget} color={SPONSOR_COLORS.textMuted} boxSize={3.5} />
+                        <Text>{sch.aspiration || "All Aspirations"}</Text>
+                      </HStack>
+                    </VStack>
+
+                    <Badge
+                      mt={2.5}
+                      px={3}
+                      py={0.5}
+                      rounded="full"
+                      fontSize="11px"
+                      fontWeight="600"
+                      textTransform="none"
+                      bg={isActiveBadge ? SPONSOR_COLORS.primaryLight : SPONSOR_COLORS.warningBg}
+                      color={isActiveBadge ? SPONSOR_COLORS.primaryDark : SPONSOR_COLORS.warningText}
+                    >
+                      ● {isActiveBadge ? "Active" : "Awaiting Funding"}
+                    </Badge>
+                  </Box>
+                </HStack>
+
+                {/* Students Breakdown */}
+                <Box>
+                  <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                    Students
+                  </Text>
+                  <Text fontSize="20px" fontWeight="700" color={SPONSOR_COLORS.textPrimary} mb={1}>
+                    {sch.totalStudents}
+                  </Text>
+                  <VStack align="flex-start" spacing={0.5} fontSize="12px">
+                    <HStack spacing={1.5}>
+                      <Box w="7px" h="7px" rounded="full" bg={SPONSOR_COLORS.primary} />
+                      <Text color={SPONSOR_COLORS.textSecondary}>Funded: {sch.fundedCount}</Text>
+                    </HStack>
+                    <HStack spacing={1.5}>
+                      <Box w="7px" h="7px" rounded="full" bg={SPONSOR_COLORS.warningDot} />
+                      <Text color={SPONSOR_COLORS.textSecondary}>Pending: {sch.pendingCount}</Text>
+                    </HStack>
+                  </VStack>
+                </Box>
+
+                {/* Total Commitment & Amount Funded */}
+                <Box>
+                  <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                    Total Commitment
+                  </Text>
+                  <Text fontSize="17px" fontWeight="700" color={SPONSOR_COLORS.textPrimary} mb={2}>
+                    {formatNaira(sch.totalCommitment)}
+                  </Text>
+                  <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                    Amount Funded
+                  </Text>
+                  <Text fontSize="15px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+                    {formatNaira(sch.amountFunded)}
+                  </Text>
+                </Box>
+
+                {/* Funding Progress */}
+                <Box>
+                  <Flex justify="space-between" align="center" mb={2}>
+                    <Text fontSize="12px" color={SPONSOR_COLORS.textMuted}>
+                      Funding Progress
+                    </Text>
+                    <Text fontSize="15px" fontWeight="700" color={SPONSOR_COLORS.primaryDark}>
+                      {sch.progressPercent}%
+                    </Text>
+                  </Flex>
+                  <Progress
+                    value={sch.progressPercent}
+                    size="sm"
+                    rounded="full"
+                    bg="#E5E7EB"
+                    sx={{ "& > div": { background: SPONSOR_COLORS.primary } }}
+                  />
+                </Box>
+
+                {/* Action Stack */}
+                <Flex direction="column" gap={2} minW={{ base: "100%", lg: "190px" }}>
+                  <HStack spacing={2}>
+                    <ChakraButton
+                      flex="1"
+                      size="sm"
+                      bg={SPONSOR_COLORS.primary}
+                      color="#FFFFFF"
+                      _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+                      fontSize="12px"
+                      fontWeight="600"
+                      onClick={() => handleOpenManage(sch, "details")}
+                    >
+                      Manage Scholarship
+                    </ChakraButton>
+
+                    <Menu isLazy>
+                      <MenuButton
+                        as={IconButton}
+                        icon={<FiMoreVertical />}
+                        size="sm"
+                        variant="ghost"
+                        aria-label="More options"
+                      />
+                      <MenuList fontSize="13px">
+                        <MenuItem onClick={() => handleOpenManage(sch, "details")}>
+                          Manage Details & Students
+                        </MenuItem>
+                        <MenuItem onClick={() => handleOpenManage(sch, "funding")}>
+                          Funding & Split Breakdown
+                        </MenuItem>
+                        <MenuItem
+                          onClick={() =>
+                            navigate(`/sponsor-admin/funding-history/${sch.id}`)
+                          }
+                        >
+                          View Funds History
+                        </MenuItem>
+                      </MenuList>
+                    </Menu>
                   </HStack>
-                )}
 
-
-
-                <Text color="#767F8E" fontSize="12px">
-                  Date Created:{" "}
-                  {scholarship.created_at
-                    ? new Date(scholarship.created_at).toLocaleDateString()
-                    : "N/A"}
-                </Text>
-              </Stack>
-
-              {/* Buttons (desktop only) */}
-              {type === "active" && (
-                <HStack
-                  spacing="4"
-                  display={{ base: "none", md: "flex" }}
-                  align="center"
-                  justify="flex-end"
-                >
-                  <Button
-                    fontSize="14px"
-                    px="50px"
-                    color="#39996B"
-                    background="white"
-                    onClick={() => handleOpenDetails(scholarship)}
-                  >
-                    Fund Scholarship
-                  </Button>
-                  <Button
-                    px="30px"
-                    onClick={() => router("/sponsor-admin/discoverstudents")}
+                  <ChakraButton
+                    size="sm"
+                    variant="outline"
+                    borderColor={SPONSOR_COLORS.borderLight}
+                    color={SPONSOR_COLORS.textHeading}
+                    leftIcon={<FiUserPlus />}
+                    fontSize="12px"
+                    onClick={() =>
+                      navigate(`/sponsor-admin/discoverstudents?scholarshipId=${sch.id}`)
+                    }
                   >
                     Add Student
-                  </Button>
-                </HStack>
-              )}
+                  </ChakraButton>
 
-              {type === "awaiting" && (
-                <Button
-                  w="200px"
-                  px="30px"
-                  display={{ base: "none", md: "block" }}
-                  onClick={() => router("/sponsor-admin/discoverstudents")}
-                >
-                  Add Student
-                </Button>
-              )}
-            </HStack>
-
-            {/* Students Row + View Funds History (desktop) */}
-            <HStack
-              flexWrap="wrap"
-              spacing="10px"
-              justify="space-between"
-              align="center"
-            >
-              <HStack spacing="10px" flexWrap="wrap">
-                {scholarship.students?.length > 0 ? (
-                  scholarship.students.map((student, idx) => (
-                    <HStack key={idx} bg="#E8F2ED" p="8px" rounded="31px">
-                      <Avatar size="sm" name={student.full_name} />
-                      <Text color="#101828" fontSize="13px" fontWeight="500">
-                        {student.full_name}
-                      </Text>
-                    </HStack>
-                  ))
-                ) : (
-                  <Text color="#767F8E" fontSize="12px">
-                    No students assigned
-                  </Text>
-                )}
-              </HStack>
-
-              {/* ✅ View Funds History now sits beside students (desktop only) */}
-              {type === "active" && (
-                <HStack
-                  cursor="pointer"
-                  onClick={() =>
-                    router(`/sponsor-admin/funding-history/${scholarship.id}`)
-                  }
-                  display={{ base: "none", md: "flex" }}
-                >
-                  <Text fontSize="12px" fontWeight="500" color="#39996B">
-                    View Funds History
-                  </Text>
-                  <FaArrowRight color="#39996B" />
-                </HStack>
-              )}
-            </HStack>
-
-            {/* Mobile-only buttons + link */}
-            {type === "active" && (
-              <Stack
-                direction="column"
-                spacing={2}
-                align="center"
-                justify="center"
-                display={{ base: "flex", md: "none" }}
-                mt={2}
-              >
-                <Button
-                  fontSize="12px"
-                  px="30px"
-                  color="#39996B"
-                  background="white"
-                  onClick={() => handleOpenDetails(scholarship)}
-                >
-                  Fund Scholarship
-                </Button>
-                <Button
-                  px="30px"
-                  onClick={() => router("/sponsor-admin/discoverstudents")}
-                >
-                  Add Student
-                </Button>
-
-                {/* ✅ Mobile version of View Funds History */}
-                <HStack
-                  w="100%"
-                  justify="flex-start"
-                  cursor="pointer"
-                  onClick={() => router(`/sponsor-admin/funding-history/${scholarship.id}`)}
-                >
-                  <Text fontSize="12px" fontWeight="500" color="#39996B">
-                    View Funds History
-                  </Text>
-                  <FaArrowRight color="#39996B" />
-                </HStack>
-              </Stack>
-            )}
-          </Stack>
-        ))
-      ) : (
-        <Text fontSize="14px" fontWeight="500" color="#767F8E">
-          No scholarships available.
-        </Text>
-      )}
-    </Stack>
-  );
-
-
-
-
-
+                  <ChakraButton
+                    size="sm"
+                    variant="outline"
+                    borderColor={SPONSOR_COLORS.primaryBorder}
+                    color={SPONSOR_COLORS.primaryDark}
+                    leftIcon={<FiCreditCard />}
+                    fontSize="12px"
+                    _hover={{ bg: SPONSOR_COLORS.primaryLight }}
+                    onClick={() => handleOpenManage(sch, "funding")}
+                  >
+                    Fund Students
+                  </ChakraButton>
+                </Flex>
+              </Grid>
+            </Box>
+          );
+        })}
+      </VStack>
+    );
+  };
 
   return (
     <MainLayout>
-      {
-        isLoading && <Preloader />
-      }
+      {isLoading && <Preloader />}
       {showToast.show && (
         <ShowToast message={showToast.message} status={showToast.status} show={showToast.show} />
       )}
-      <HStack justifyContent="space-between" w="100%" flexWrap={{ base: "wrap", md: "nowrap" }}>
-        <Box w={{ base: "100%", md: "80%" }}>
-          <Text fontSize={"21px"} lineHeight={"25.41px"} fontWeight="700">My Scholarships <Box as="span" color="#667085" fontSize="18px" fontWeight="400">({data.scholarshipCount})</Box></Text>
-          <Text mt="9px" color={"#686C75"} fontWeight={"400"} fontSize={"15px"} mb={5} gap={"9px"} lineHeight={"24px"}>Manage your scholarships effortlessly. Support students, and create new opportunities to make a lasting impact.</Text>
+
+      {/* Header */}
+      <Flex
+        justify="space-between"
+        align={{ base: "flex-start", md: "center" }}
+        direction={{ base: "column", md: "row" }}
+        gap={3}
+        mb={5}
+      >
+        <Box>
+          <Text fontSize={{ base: "20px", md: "23px" }} fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+            My Scholarships{" "}
+            <Box as="span" fontWeight="400" color={SPONSOR_COLORS.textMuted}>
+              ({scholarships.length})
+            </Box>
+          </Text>
+          <Text mt={1} fontSize="14px" color={SPONSOR_COLORS.textMuted}>
+            Manage your scholarships, add students, track funding and monitor progress.
+          </Text>
         </Box>
 
-        <Spacer />
+        <ChakraButton
+          bg={SPONSOR_COLORS.primary}
+          color="#FFFFFF"
+          _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+          leftIcon={<FiPlus />}
+          size="md"
+          px={5}
+          rounded="8px"
+          fontSize="14px"
+          fontWeight="600"
+          w={{ base: "100%", md: "auto" }}
+          onClick={() => setIsCreateOpen(true)}
+        >
+          Create Scholarship
+        </ChakraButton>
+      </Flex>
 
-        <Box w={{ base: "100%", md: "20%" }} mt={{ base: "10px", md: "0" }}>
-          <Button onClick={openModal} w="100%"><Box as="span" display="inline-flex" pr="6px" isLoading={loading} ><FaPlus /></Box>Create Scholarship</Button>
-        </Box>
-      </HStack>
-
-      <Modal isOpen={isOpen} onClose={closeModal}>
-        <ModalOverlay />
-
-        <ModalContent maxW="537px">
-          {showToast.show && (
-            <ShowToast
-              message={showToast.message}
-              status={showToast.status}
-              show={showToast.show}
+      {/* Search & Filter Bar */}
+      <Box
+        bg={SPONSOR_COLORS.bgCard}
+        border="1px solid"
+        borderColor={SPONSOR_COLORS.border}
+        rounded="12px"
+        p={4}
+        mb={5}
+      >
+        <Grid
+          templateColumns={{ base: "1fr", sm: "1fr 1fr", lg: "2fr 1fr 1fr 1fr auto" }}
+          gap={3}
+          alignItems="center"
+        >
+          <InputGroup size="sm">
+            <InputLeftElement pointerEvents="none">
+              <FiSearch color="#9CA3AF" />
+            </InputLeftElement>
+            <Input
+              placeholder="Search scholarships..."
+              rounded="8px"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
-          )}
-          <ModalHeader
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            textAlign="center"
+          </InputGroup>
+
+          <Select
+            size="sm"
+            rounded="8px"
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
           >
-            <Text fontSize="19px">Create Scholarship</Text>
-            <Text fontSize="14px" color="#6B7280" fontWeight="400">
-              Fill in the details below to create a scholarship.
+            {locationOptions.map((loc) => (
+              <option key={loc} value={loc}>
+                Location: {loc}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            size="sm"
+            rounded="8px"
+            value={aspirationFilter}
+            onChange={(e) => setAspirationFilter(e.target.value)}
+          >
+            {aspirationOptions.map((asp) => (
+              <option key={asp} value={asp}>
+                Aspiration: {asp}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            size="sm"
+            rounded="8px"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="All">Status: All</option>
+            <option value="Active">Status: Active</option>
+            <option value="Awaiting Funding">Status: Awaiting Funding</option>
+            <option value="Fully Funded">Status: Fully Funded</option>
+          </Select>
+
+          <ChakraButton
+            size="sm"
+            variant="ghost"
+            color={SPONSOR_COLORS.primaryDark}
+            fontWeight="600"
+            onClick={clearFilters}
+          >
+            Clear Filters
+          </ChakraButton>
+        </Grid>
+      </Box>
+
+      {/* Tabs */}
+      <Tabs index={tabIndex} onChange={setTabIndex}>
+        <TabList borderBottomColor={SPONSOR_COLORS.border} overflowX="auto" overflowY="hidden">
+          <Tab
+            fontSize="14px"
+            fontWeight="600"
+            _selected={{ color: SPONSOR_COLORS.primaryDark }}
+            _focus={{ outline: "none" }}
+            whiteSpace="nowrap"
+          >
+            Active Scholarships ({activeScholarships.length})
+          </Tab>
+          <Tab
+            fontSize="14px"
+            fontWeight="600"
+            _selected={{ color: SPONSOR_COLORS.primaryDark }}
+            _focus={{ outline: "none" }}
+            whiteSpace="nowrap"
+          >
+            Awaiting Funding ({awaitingFundingScholarships.length})
+          </Tab>
+        </TabList>
+        <TabIndicator mt="-1.5px" height="2px" bg={SPONSOR_COLORS.primary} borderRadius="1px" />
+
+        <TabPanels mt={4}>
+          <TabPanel p={0}>{renderScholarshipCards(activeScholarships)}</TabPanel>
+          <TabPanel p={0}>{renderScholarshipCards(awaitingFundingScholarships)}</TabPanel>
+        </TabPanels>
+      </Tabs>
+
+      {/* Create Scholarship Modal */}
+      <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} size="lg" isCentered>
+        <ModalOverlay />
+        <ModalContent rounded="14px" mx={3}>
+          <ModalHeader textAlign="center" pb={1}>
+            <Text fontSize="19px" fontWeight="700" color={SPONSOR_COLORS.textPrimary}>
+              Create Scholarship
+            </Text>
+            <Text fontSize="13px" fontWeight="400" color={SPONSOR_COLORS.textMuted}>
+              Create a named scholarship, then discover and add students to fund.
             </Text>
           </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={4}>
+            <VStack spacing={4}>
+              <FormControl isRequired>
+                <FormLabel fontSize="13px" fontWeight="600">
+                  Scholarship Name
+                </FormLabel>
+                <Input
+                  size="sm"
+                  rounded="8px"
+                  placeholder="e.g. Elizabeth Adeleke Scholarship"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                />
+              </FormControl>
 
-          <ModalBody>
-            {/* Scholarship Name */}
-            <FormControl mb={4} isRequired>
-              <FormLabel fontSize="14px">Scholarship Name</FormLabel>
-              <Input
-                name="name"
-                fontSize="13px"
-                color="black"
-                value={formData.name}
-                onChange={handleChange}
-                placeholder="e.g Operation helping students"
-                required
-              />
-            </FormControl>
+              <FormControl isRequired>
+                <FormLabel fontSize="13px" fontWeight="600">
+                  Scholarship Type / Purpose
+                </FormLabel>
+                <Select
+                  size="sm"
+                  rounded="8px"
+                  placeholder="Select Scholarship Type"
+                  value={formData.purpose}
+                  onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                >
+                  <option value="memorial">Memorial</option>
+                  <option value="personal">Personal</option>
+                  <option value="representing a group">Representing a group</option>
+                  <option value="representing a place">Representing a place</option>
+                  <option value="others">Others</option>
+                </Select>
+              </FormControl>
 
-            {/* Purpose */}
-            <FormControl mb={4} isRequired>
-              <FormLabel fontSize="14px">Purpose of Scholarship</FormLabel>
-              <Select
-                name="purpose"
-                fontSize="13px"
-                color="black"
-                value={formData.purpose}
-                onChange={handleChange}
-                placeholder="Select Purpose"
-                required
-              >
-                <option value="memorial">Memorial</option>
-                <option value="personal">Personal</option>
-                <option value="representing a group">Representing a group</option>
-                <option value="representing a place">Representing a place</option>
-                <option value="others">Others</option>
-              </Select>
-            </FormControl>
+              <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap={3} w="100%">
+                <FormControl>
+                  <FormLabel fontSize="13px" fontWeight="600">
+                    Target Location
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    rounded="8px"
+                    placeholder="Select Location"
+                    value={formData.location}
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  >
+                    <option value="Lagos, Nigeria">Lagos, Nigeria</option>
+                    <option value="Abuja (FCT), Nigeria">Abuja (FCT), Nigeria</option>
+                    <option value="Oyo, Nigeria">Oyo, Nigeria</option>
+                    <option value="Rivers, Nigeria">Rivers, Nigeria</option>
+                    <option value="Ogun, Nigeria">Ogun, Nigeria</option>
+                    <option value="All Locations">All Locations</option>
+                  </Select>
+                </FormControl>
 
-            {/* Motivation */}
-            <FormControl mb={4} isRequired>
-              <FormLabel fontSize="14px">Motivation</FormLabel>
-              <Input
-                name="motivation"
-                fontSize="13px"
-                color="black"
-                value={formData.motivation}
-                onChange={handleChange}
-                placeholder="What motivates you to sponsor students?"
-                required
-              />
-            </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="13px" fontWeight="600">
+                    Aspiration / Field of Interest
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    rounded="8px"
+                    placeholder="Select Field"
+                    value={formData.aspiration}
+                    onChange={(e) => setFormData({ ...formData, aspiration: e.target.value })}
+                  >
+                    <option value="Engineering & Technology">Engineering & Technology</option>
+                    <option value="Medicine & Health Sciences">Medicine & Health Sciences</option>
+                    <option value="Computer Science & AI">Computer Science & AI</option>
+                    <option value="Business & Finance">Business & Finance</option>
+                    <option value="Arts & Humanities">Arts & Humanities</option>
+                    <option value="All Aspirations">All Aspirations</option>
+                  </Select>
+                </FormControl>
+              </Grid>
 
-            {/* Amount */}
-            {/* <FormControl mb={4} isRequired>
-              <FormLabel fontSize="14px">Amount</FormLabel>
-              <Input
-                name="amount"
-                type="number"
-                fontSize="13px"
-                color="black"
-                value={formData.amount}
-                onChange={handleChange}
-                placeholder="Amount"
-                required
-              />
-            </FormControl> */}
+              <FormControl isRequired>
+                <FormLabel fontSize="13px" fontWeight="600">
+                  Motivation / Description
+                </FormLabel>
+                <Textarea
+                  size="sm"
+                  rows={3}
+                  rounded="8px"
+                  placeholder="What motivates you to sponsor students?"
+                  value={formData.motivation}
+                  onChange={(e) => setFormData({ ...formData, motivation: e.target.value })}
+                />
+              </FormControl>
+            </VStack>
           </ModalBody>
 
-          <ModalFooter gap="10px">
-            <Button
-              onClick={closeModal}
-              w="80px"
-              background="white"
-              color="green"
-              border="1px solid green"
-            >
+          <ModalFooter gap={2}>
+            <ChakraButton size="sm" variant="outline" onClick={() => setIsCreateOpen(false)}>
               Cancel
-            </Button>
-
-            <Button
-              w="173px"
-              onClick={handleSubmit}
-              isLoading={loading}
-              isDisabled={
-                !formData.name ||
-                !formData.purpose ||
-                !formData.motivation
-                // !formData.amount
-              }
+            </ChakraButton>
+            <ChakraButton
+              size="sm"
+              bg={SPONSOR_COLORS.primary}
+              color="#FFFFFF"
+              _hover={{ bg: SPONSOR_COLORS.primaryDark }}
+              isLoading={isSubmitting}
+              onClick={handleCreateSubmit}
             >
               Create Scholarship
-            </Button>
+            </ChakraButton>
           </ModalFooter>
         </ModalContent>
       </Modal>
 
-
-      <Box bg="#fff" border="1px solid #EFEFEF" mt="12px" py='17px' px={["10px", "10px", "18px", "18px"]} rounded='10px'>
-        <Tabs index={tabIndex} onChange={(index) => setTabIndex(index)} >
-          <TabList overflowX="auto" overflowY="hidden" _focus={{ outline: "none" }}>
-            {/* <Tab _selected={{ color: "green", borderColor: "green", fontWeight: "500" }} fontSize="13px">
-              Paid Scholarships ({paidScholarships.length})
-            </Tab> */}
-            <Tab _selected={{ color: "green", borderColor: "green", fontWeight: "500" }} fontSize="13px">
-              Active Scholarships ({activeScholarships.length})
-            </Tab>
-            <Tab _selected={{ color: "green", borderColor: "green", fontWeight: "500" }} fontSize="13px">
-              Awaiting Funding ({awaitingFundingScholarships.length})
-            </Tab>
-          </TabList>
-
-          <TabIndicator mt="-1.5px" height="2px" bg="green" borderRadius="1px" />
-
-          <TabPanels>
-            {/* PAID SCHOLARSHIPS */}
-            {/* <TabPanel>
-              <ScholarshipList scholarships={paidScholarships} type="paid" />
-            </TabPanel> */}
-
-            {/* ACTIVE SCHOLARSHIPS */}
-            <TabPanel>
-              <ScholarshipList scholarships={activeScholarships} type="active" />
-            </TabPanel>
-
-            {/* AWAITING FUNDING */}
-            <TabPanel>
-              <ScholarshipList scholarships={awaitingFundingScholarships} type="awaiting" />
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-
-        <Modal isOpen={isDetailsOpen} onClose={handleCloseDetails} size="lg" isCentered>
-          <ModalOverlay />
-          <ModalContent borderRadius="2xl" boxShadow="xl" overflow="hidden" >
-            {showToast.show && (
-              <ShowToast message={showToast.message} status={showToast.status} show={showToast.show} />
-            )}
-            {/* Header with Close Button */}
-            <ModalHeader
-              bg="greenn.greenn500"
-              color="white"
-              fontFamily="Poppins, sans-serif"
-              textAlign="center"
-              fontWeight="semibold"
-              position="relative"
-              py={4}
-            >
-              Scholarship Details
-              <ModalCloseButton color="white" top="12px" right="16px" />
-            </ModalHeader>
-
-            {/* Body */}
-            <ModalBody px={6} py={5}>
-              {selectedScholarship ? (
-                <VStack align="start" spacing={4}>
-                  <Box w="full" textAlign="center">
-                    <Text fontSize="sm" color="gray.500">
-                      Scholarship Amount
-                    </Text>
-                    <Text
-                      fontFamily="Montserrat, sans-serif"
-                      fontWeight="bold"
-                      fontSize="5xl"
-                      color="green.700"
-                    >
-                      ₦
-                      {selectedScholarship.amount
-                        ? parseInt(selectedScholarship.amount).toLocaleString()
-                        : "N/A"}
-                    </Text>
-                  </Box>
-
-                  <Divider my={2} />
-
-                  <Box w="full">
-                    <Text fontWeight="semibold" mb={2}>
-                      Scholarship:
-                    </Text>
-                    <Text fontSize="md" fontWeight="500" color="gray.850">
-                      {selectedScholarship.name || "Unnamed Scholarship"}
-                    </Text>
-                  </Box>
-
-                  <Divider my={2} />
-
-                  <Box w="full">
-                    <Text fontWeight="semibold" mb={2}>
-                      Students:
-                    </Text>
-                    {selectedScholarship.students && selectedScholarship.students.length > 0 ? (
-                      <VStack align="start" spacing={2}>
-                        {selectedScholarship.students.map((student, idx) => (
-                          <HStack key={idx} spacing={3}>
-                            <Avatar size="sm" name={student.full_name} />
-                            <Text fontWeight="500">{student.full_name}</Text>
-                          </HStack>
-                        ))}
-                      </VStack>
-                    ) : (
-                      <Text color="gray.500">No students added yet</Text>
-                    )}
-                  </Box>
-
-                  <Divider my={2} />
-
-                  <Box w="full" bg="green.50" p={4} borderRadius="xl" border="1px solid" borderColor="green.200">
-                    <Text fontSize="xs" color="green.800" fontWeight="500" lineHeight="1.6">
-                      Secure payment via Paystack: You will be redirected to the secure Paystack portal to complete the transaction. Once payment is successful, your scholarship funding will update automatically.
-                    </Text>
-                  </Box>
-
-                </VStack>
-              ) : (
-                <Text textAlign="center" color="gray.500">
-                  Loading details...
-                </Text>
-              )}
-            </ModalBody>
-
-            {/* Footer */}
-            <ModalFooter gap="10px" bg="gray.50" py={4}>
-              <Button
-                colorScheme="green"
-                borderRadius="full"
-                w="full"
-                onClick={() => {
-                  initiatePaystackPayment(selectedScholarship);
-                }}
-                isLoading={loadingId === selectedScholarship?.id}
-              >
-                Pay via Paystack
-              </Button>
-            </ModalFooter>
-
-          </ModalContent>
-        </Modal>
-      </Box>
+      {/* Manage Scholarship Modal (Pages 2a & 2b) */}
+      <ManageScholarshipModal
+        isOpen={isManageOpen}
+        onClose={() => setIsManageOpen(false)}
+        scholarship={selectedScholarship}
+        transactions={transactions}
+        activities={activities}
+        splitConfig={splitConfig}
+        initialSection={manageSection}
+        onUpdated={loadData}
+        onNotify={triggerToast}
+      />
     </MainLayout>
-  )
+  );
 }

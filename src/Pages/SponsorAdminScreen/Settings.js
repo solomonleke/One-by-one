@@ -45,7 +45,7 @@ export default function Settings() {
         Configure your login credentials, set up two-factor authentication for added security, and adjust account preferences.
       </Text>
 
-      <Box bg="#fff" border="1px solid #EFEFEF" mt="12px" py='17px' px={["10px", "10px", "18px", "18px"]} rounded='10px'>
+      <Box bg="var(--ob-bg-card, #FFFFFF)" borderColor="var(--ob-border, #EFEFEF)" mt="12px" py='17px' px={["10px", "10px", "18px", "18px"]} rounded='10px'>
         <Tabs>
           <TabList overflowX={"auto"} overflowY={"hidden"}>
             <Tab _focus={{ outline: "none" }} _selected={{ color: "green", borderColor: "green" }} fontSize={"14px"} fontWeight={"600"} lineHeight={"20px"}>Your Profile</Tab>

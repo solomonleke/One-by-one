@@ -36,6 +36,8 @@ import DiscoverStudents from '../Pages/SponsorAdminScreen/DiscoverStudents'
 import StudentProfile3 from '../Pages/SponsorAdminScreen/StudentProfile'
 import FundingHistory from '../Pages/SponsorAdminScreen/FundingHistory'
 import IndividualFundHistory from '../Pages/SponsorAdminScreen/IndividualFundHistory'
+import Mentorship from '../Pages/SponsorAdminScreen/Mentorship'
+import UpdatesNotifications from '../Pages/SponsorAdminScreen/UpdatesNotifications'
 import Settings3 from '../Pages/SponsorAdminScreen/Settings'
 import PaymentConfirmation from '../Pages/SponsorAdminScreen/PaymentConfirmation'
 import Dashboard from '../Pages/FundAdminUserScreen/Index'
@@ -115,12 +117,14 @@ export default function IndexRoutes() {
           <Route path='/scholarship-admin/schools/school-profile/:schoolId' element={<SchoolProfile2 />} />
           <Route path='/scholarship-admin/scholarship-admin-leaderboard' element={<ScholarshipAdminLeaderboard />} />
 
-           {/* sponsor admin routes */}
-           <Route path='/sponsor-admin' element={<SponsorAdmin />} />
+          {/* sponsor admin routes */}
+          <Route path='/sponsor-admin' element={<SponsorAdmin />} />
           <Route path='/sponsor-admin/myscholarships' element={<MyScholarships />} />
-          <Route path='/sponsor-admin/discoverstudents' element={<DiscoverStudents />} studentId={studentIdToOpen} isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+          <Route path='/sponsor-admin/discoverstudents' element={<DiscoverStudents />} />
           <Route path='/sponsor-admin/fundinghistory' element={<FundingHistory />} />
           <Route path='/sponsor-admin/funding-history/:scholarshipId' element={<IndividualFundHistory />} />
+          <Route path='/sponsor-admin/mentorship' element={<Mentorship />} />
+          <Route path='/sponsor-admin/notifications' element={<UpdatesNotifications />} />
           <Route path='/sponsor-admin/students/student-profile/:studentId' element={<StudentProfile3 />} />
           <Route path='/sponsor-admin/settings' element={<Settings3 />} />
           <Route path='/sponsor-admin/payment-confirmation' element={<PaymentConfirmation />} />

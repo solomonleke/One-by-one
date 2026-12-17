@@ -1292,32 +1292,34 @@ export const getScholarshipsBySponsor = async () => {
   }
 };
 
-export const GetSponsorHistory = (pageNo, noItems, status) => {
-
+export const GetSponsorHistory = (pageNo, noItems, status = "", scholarshipId = "") => {
+  const params = new URLSearchParams();
+  if (pageNo) params.set("pageNo", pageNo);
+  if (noItems) params.set("noItems", noItems);
+  if (status !== "" && status !== null && status !== undefined) params.set("status", status);
+  if (scholarshipId) params.set("scholarshipId", scholarshipId);
 
   let config = {
     method: "GET",
     maxBodyLength: Infinity,
-    url: `${baseUrl}/sponsor-admin/funding-history?pageNo=${pageNo}&noItems=${noItems}&status=${status}`,
+    url: `${baseUrl}/sponsor-admin/funding-history?${params.toString()}`,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${getToken()}`
     },
-
   };
 
   return axios
     .request(config)
     .then((response) => {
-
       return response;
     })
     .catch((error) => {
       console.log("error", error);
-      if (error.response.data.message) {
+      if (error.response?.data?.message) {
         throw new Error(error.response.data.message);
-      } else if (error.response.data) {
-        throw new Error(error.response);
+      } else if (error.response?.data) {
+        throw new Error(JSON.stringify(error.response.data));
       } else if (error.request) {
         throw new Error(error.message);
       } else {
@@ -1334,25 +1336,23 @@ export const GetIndividualSponsorHistory = (
   let config = {
     method: "GET",
     maxBodyLength: Infinity,
-    url: `${baseUrl}/sponsor-admin/funding-history?pageNo=${pageNo}&noItems=${noItems}&scholarshipId=${scholarshipId}`, // 👈 include scholarshipId
+    url: `${baseUrl}/sponsor-admin/funding-history?pageNo=${pageNo}&noItems=${noItems}&scholarshipId=${scholarshipId}`,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${getToken()}`
     },
-
   };
-
 
   return axios.request(config).then(res => res);
 };
 
 
 // apiCall.js
-export const fundScholarshipApi = async (Id) => {
+export const fundScholarshipApi = async (Id, payload = {}) => {
   try {
     const response = await axios.post(
       `${baseUrl}/sponsor-admin/fund-scholarship/${Id}`,
-      {},
+      payload,
       {
         headers: {
           Authorization: `Bearer ${getToken()}`,
@@ -1370,20 +1370,48 @@ export const fundScholarshipApi = async (Id) => {
 };
 
 
+export const VerifySponsorPaymentApi = async (reference) => {
+  const endpoints = [
+    `${baseUrl}/sponsor-admin/verify-payment?reference=${encodeURIComponent(reference)}`,
+    `${baseUrl}/payment-handler/verify/${encodeURIComponent(reference)}`,
+  ];
+
+  let lastError;
+  for (const url of endpoints) {
+    try {
+      const response = await axios.get(url, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+        },
+      });
+      return response.data;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+};
 
 
-
-
-export const AddStudentToScholarshipApi = async (scholarshipId, requestId) => {
+export const AddStudentToScholarshipApi = async (scholarshipId, requestIdOrIds) => {
   if (!scholarshipId) {
     console.error("❌ scholarshipId is missing!");
     throw new Error("Scholarship ID is required.");
   }
 
+  const requestIds = Array.isArray(requestIdOrIds)
+    ? requestIdOrIds.filter(Boolean)
+    : [requestIdOrIds].filter(Boolean);
+
+  if (requestIds.length === 0) {
+    throw new Error("At least one student request ID is required.");
+  }
+
   try {
     const response = await axios.patch(
       `${baseUrl}/sponsor-admin/add-students-to-scholarship/${scholarshipId}`,
-      { requestIds: [requestId] }, // ✅ must be an array
+      { requestIds },
       {
         headers: {
           Authorization: `Bearer ${getToken()}`,
@@ -1392,15 +1420,148 @@ export const AddStudentToScholarshipApi = async (scholarshipId, requestId) => {
       }
     );
 
-    console.log("✅ Student added successfully:", response.data);
+    console.log("✅ Student(s) added successfully:", response.data);
     return response.data;
   } catch (error) {
     console.error(
-      "❌ Failed to add student:",
+      "❌ Failed to add student(s):",
       error.response?.data || error.message
     );
     throw error;
   }
+};
+
+
+export const UpdateScholarshipApi = async (scholarshipId, payload) => {
+  const response = await axios.patch(
+    `${baseUrl}/sponsor-admin/update-scholarship/${scholarshipId}`,
+    payload,
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+};
+
+
+export const RemoveStudentFromScholarshipApi = async (scholarshipId, requestId) => {
+  const response = await axios.patch(
+    `${baseUrl}/sponsor-admin/remove-student-from-scholarship/${scholarshipId}`,
+    { requestIds: [requestId], requestId },
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+};
+
+
+export const DeleteScholarshipApi = async (scholarshipId) => {
+  const response = await axios.delete(
+    `${baseUrl}/sponsor-admin/delete-scholarship/${scholarshipId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+};
+
+
+export const GetSponsorPlatformConfigApi = async () => {
+  const response = await axios.get(`${baseUrl}/sponsor-admin/platform-config`, {
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      "Content-Type": "application/json",
+    },
+  });
+  return response.data;
+};
+
+
+export const GetSponsorMentorshipsApi = async () => {
+  const response = await axios.get(`${baseUrl}/sponsor-admin/mentorships`, {
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      "Content-Type": "application/json",
+    },
+  });
+  return response.data;
+};
+
+
+export const ScheduleSponsorMentorshipApi = async (payload) => {
+  const response = await axios.post(`${baseUrl}/sponsor-admin/mentorships`, payload, {
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      "Content-Type": "application/json",
+    },
+  });
+  return response.data;
+};
+
+
+export const UpdateSponsorMentorshipApi = async (mentorshipId, payload) => {
+  const response = await axios.patch(
+    `${baseUrl}/sponsor-admin/mentorships/${mentorshipId}`,
+    payload,
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+};
+
+
+export const GetSponsorNotificationsApi = async () => {
+  const response = await axios.get(`${baseUrl}/sponsor-admin/notifications`, {
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      "Content-Type": "application/json",
+    },
+  });
+  return response.data;
+};
+
+
+export const MarkSponsorNotificationReadApi = async (notificationId) => {
+  const response = await axios.patch(
+    `${baseUrl}/sponsor-admin/notifications/${notificationId}/read`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+};
+
+
+export const MarkAllSponsorNotificationsReadApi = async () => {
+  const response = await axios.patch(
+    `${baseUrl}/sponsor-admin/notifications/read-all`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
 };
 
 
