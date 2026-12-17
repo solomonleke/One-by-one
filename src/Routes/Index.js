@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { StudentProvider } from '../Components/StudentContext'
+import { AuthThemeSwitcher } from '../Components/ThemeSwitcher'
 import Home from '../Pages/Home'
 
 import SignIn from '../Pages/AuthenticatedScreens/SignIn'
@@ -77,6 +78,7 @@ export default function IndexRoutes() {
     <StudentProvider>
       <BrowserRouter>
       <ScrollToTop />
+        <AuthThemeSwitcher />
         <Routes>
           {/* school admin routes */}
           <Route path='/school-admin' element={<Index />} />

@@ -136,12 +136,6 @@ export default function NavBar({ showSearch = true }) {
                     link: "/sponsor-admin/discoverstudents",
                     keywords: "discover students filter location aspiration",
                 },
-                {
-                    label: "View Funding History & Receipts",
-                    category: "Quick Action",
-                    link: "/sponsor-admin/funding-history",
-                    keywords: "funding history payment receipts transactions",
-                },
             ]
             : [];
 

@@ -18,6 +18,8 @@ const getSystemDark = () => {
 };
 
 const LIGHT_BG_MAP = {
+  "white": "#111827",
+  "var(--chakra-colors-white)": "#111827",
   "rgb(255, 255, 255)": "#111827",
   "rgba(255, 255, 255, 1)": "#111827",
   "rgb(250, 250, 250)": "#0b1117",
@@ -37,7 +39,10 @@ const LIGHT_BG_MAP = {
 };
 
 const DARK_TEXT_MAP = {
+  "black": "#f8fafc",
+  "var(--chakra-colors-black)": "#f8fafc",
   "rgb(0, 0, 0)": "#f8fafc",
+  "rgb(16, 16, 17)": "#f8fafc",
   "rgb(16, 24, 40)": "#f8fafc",
   "rgb(17, 24, 39)": "#f8fafc",
   "rgb(18, 18, 18)": "#f8fafc",
